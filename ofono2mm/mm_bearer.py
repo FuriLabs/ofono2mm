@@ -34,6 +34,7 @@ class MMBearerInterface(ServiceInterface):
         self.disconnecting = False
         self.reconnect_task = None
         self.ofono_ctx = None
+        self._context_interface = None
         self.active_connect = 0
         self.own_object_path = None
         self.props = {
@@ -183,6 +184,20 @@ class MMBearerInterface(ServiceInterface):
                     and (self.props['Ip4Config'].value.get('address')
                          or self.props['Ip6Config'].value.get('address')))
 
+    def set_ofono_context(self, path):
+        if self.ofono_ctx == path and self._context_interface is not None:
+            return self._context_interface
+        self.close()
+        self.ofono_ctx = path
+        self._context_interface = self.ofono_client['ofono_context'][path]['org.ofono.ConnectionContext']
+        self._context_interface.on_property_changed(self.ofono_context_changed)
+        return self._context_interface
+
+    def close(self):
+        if self._context_interface is not None:
+            self._context_interface.off_property_changed(self.ofono_context_changed)
+            self._context_interface = None
+
     @method()
     async def Connect(self):
         ofono2mm_print("Called bearer connect", self.verbose)
@@ -240,10 +255,9 @@ class MMBearerInterface(ServiceInterface):
         except Exception as e:
             ofono2mm_print(f"Failed to set props: {e}", self.verbose)
 
-        if not self.ofono_ctx:
+        ofono_ctx_interface = self._context_interface
+        if ofono_ctx_interface is None:
             raise Exception("No oFono context set for bearer")
-
-        ofono_ctx_interface = self.ofono_client["ofono_context"][self.ofono_ctx]['org.ofono.ConnectionContext']
         ofono2mm_print(f"Number of active connection requests: {self.active_connect}", self.verbose)
 
         protocol = read_setting("protocol", "ip").strip()
@@ -294,11 +308,10 @@ class MMBearerInterface(ServiceInterface):
         # Cancel an eventual reconnection task
         await self.cancel_reconnect_task()
 
-        if not self.ofono_ctx:
+        ofono_ctx_interface = self._context_interface
+        if ofono_ctx_interface is None:
             self.disconnecting = False
             raise Exception("No oFono context set for bearer")
-
-        ofono_ctx_interface = self.ofono_client["ofono_context"][self.ofono_ctx]['org.ofono.ConnectionContext']
         await ofono_ctx_interface.call_set_property("Active", Variant('b', False))
         self.disconnecting = False
 
