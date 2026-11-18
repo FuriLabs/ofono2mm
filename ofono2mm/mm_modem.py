@@ -133,8 +133,6 @@ class MMModemInterface(ServiceInterface):
             'SupportedIpFamilies': Variant('u', 7) # hardcoded value ipv4, ipv6 and ipv4v6 MM_BEARER_IP_FAMILY_IPV4 | MM_BEARER_IP_FAMILY_IPV6 | MM_BEARER_IP_FAMILY_IPV4V6
         }
 
-        self.bus.export(f'/org/freedesktop/ModemManager1/Modem/{index}', self)
-
         self.loop.create_task(self.init_ofono_interfaces())
         self.ofono_modem.on_property_changed(self.ofono_changed)
 
@@ -148,6 +146,7 @@ class MMModemInterface(ServiceInterface):
         await asyncio.gather(*promises)
 
         await self.set_props()
+        self.bus.export(f'/org/freedesktop/ModemManager1/Modem/{self.index}', self)
         self.loop.create_task(self.init_connection_manager())
 
         await self.request_modemmanager()
