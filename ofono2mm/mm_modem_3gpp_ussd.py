@@ -5,6 +5,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import Modem3gppUssdSessionState
 
 class MMModem3gppUssdInterface(ServiceInterface):
     def __init__(self, modem_name, ofono_interfaces, verbose=False):
@@ -14,7 +15,7 @@ class MMModem3gppUssdInterface(ServiceInterface):
         self.ofono_interfaces = ofono_interfaces
         self.verbose = verbose
         self.props = {
-            'State': Variant('u', 0), # on runtime unknown MM_MODEM_3GPP_USSD_SESSION_STATE_UNKNOWN
+            'State': Variant('u', Modem3gppUssdSessionState.UNKNOWN),
             'NetworkNotification': Variant('s', ''),
             'NetworkRequest': Variant('s', ''),
         }
@@ -36,7 +37,7 @@ class MMModem3gppUssdInterface(ServiceInterface):
         if 'org.ofono.SupplementaryServices' not in self.ofono_interfaces:
             raise DBusError('org.freedesktop.ModemManager1.Error.Core.WrongState', 'Supplementary services are not available')
 
-        if self.props['State'].value in (2, 3): # 2: active, 3: user-response
+        if self.props['State'].value in (Modem3gppUssdSessionState.ACTIVE, Modem3gppUssdSessionState.USER_RESPONSE):
             raise DBusError('org.freedesktop.ModemManager1.Error.Core.WrongState', 'Cannot initiate USSD: a session is already active')
 
         ret = await self.ofono_interfaces['org.ofono.SupplementaryServices'].call_initiate(command)
@@ -51,7 +52,7 @@ class MMModem3gppUssdInterface(ServiceInterface):
         if 'org.ofono.SupplementaryServices' not in self.ofono_interfaces:
             raise DBusError('org.freedesktop.ModemManager1.Error.Core.WrongState', 'Supplementary services are not available')
 
-        if self.props['State'].value in (1, 2): # 1: idle, 2: active
+        if self.props['State'].value in (Modem3gppUssdSessionState.IDLE, Modem3gppUssdSessionState.ACTIVE):
             raise DBusError('org.freedesktop.ModemManager1.Error.Core.WrongState', 'Cannot respond USSD: no active session')
 
         # when signal strength is low, ofono might take quite some time to respond
@@ -109,12 +110,12 @@ class MMModem3gppUssdInterface(ServiceInterface):
         ofono2mm_print(f"Property changed: {prop}: {value.value}", self.verbose)
         if prop == "State":
             if value.value == 'idle':
-                state = 1 # idle MM_MODEM_3GPP_USSD_SESSION_STATE_IDLE
+                state = Modem3gppUssdSessionState.IDLE
             elif value.value == "active":
-                state = 2 # active MM_MODEM_3GPP_USSD_SESSION_STATE_ACTIVE
+                state = Modem3gppUssdSessionState.ACTIVE
             elif value.value == "user-response":
-                state = 3 # user response MM_MODEM_3GPP_USSD_SESSION_STATE_USER_RESPONSE
+                state = Modem3gppUssdSessionState.USER_RESPONSE
             else:
-                state = 0 # unknown MM_MODEM_3GPP_USSD_SESSION_STATE_UNKNOWN
+                state = Modem3gppUssdSessionState.UNKNOWN
             self.props['State'] = Variant('u', state)
             self.emit_properties_changed({'State': self.props['State'].value})

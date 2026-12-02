@@ -4,6 +4,7 @@ from dbus_fast import Variant, DBusError
 
 from ofono2mm.mm_call import MMCallInterface
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import CallState, CallStateReason, CallDirection
 
 call_i = 1
 
@@ -76,9 +77,9 @@ class MMModemVoiceInterface(ServiceInterface):
         if state == 'incoming':
             mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
             mm_call_interface.props.update({
-                'State': Variant('i', 3), # ringing in MM_CALL_STATE_RINGING_IN
-                'StateReason': Variant('i', 2), # incoming new MM_CALL_STATE_REASON_INCOMING_NEW
-                'Direction': Variant('i', 1), # incoming MM_CALL_DIRECTION_INCOMING
+                'State': Variant('i', CallState.RINGING_IN),
+                'StateReason': Variant('i', CallStateReason.INCOMING_NEW),
+                'Direction': Variant('i', CallDirection.INCOMING),
                 'Number': Variant('s', line_identification),
                 'Multiparty': multiparty,
             })
@@ -96,9 +97,9 @@ class MMModemVoiceInterface(ServiceInterface):
         elif state == 'dialing':
             mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
             mm_call_interface.props.update({
-                'State': Variant('i', 2),  # ringing out MM_CALL_STATE_RINGING_OUT
-                'StateReason': Variant('i', 0), # unknown MM_CALL_STATE_REASON_UNKNOWN
-                'Direction': Variant('i', 2), # outgoing MM_CALL_DIRECTION_OUTGOING
+                'State': Variant('i', CallState.RINGING_OUT),
+                'StateReason': Variant('i', CallStateReason.UNKNOWN),
+                'Direction': Variant('i', CallDirection.OUTGOING),
                 'Number': Variant('s', line_identification),
             })
 
@@ -116,9 +117,9 @@ class MMModemVoiceInterface(ServiceInterface):
             cleaned_number = self.clean_phone_number(line_identification)
             mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
             mm_call_interface.props.update({
-                'State': Variant('i', 2), # ringing out MM_CALL_STATE_RINGING_OUT
-                'StateReason': Variant('i', 1), # outgoing started MM_CALL_STATE_REASON_OUTGOING_STARTED
-                'Direction': Variant('i', 2), # outgoing MM_CALL_DIRECTION_OUTGOING
+                'State': Variant('i', CallState.RINGING_OUT),
+                'StateReason': Variant('i', CallStateReason.OUTGOING_STARTED),
+                'Direction': Variant('i', CallDirection.OUTGOING),
                 'Number': Variant('s', cleaned_number),
                 'Multiparty': multiparty,
             })
@@ -202,9 +203,9 @@ class MMModemVoiceInterface(ServiceInterface):
 
         mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
         mm_call_interface.props.update({
-            'State': Variant('i', 2), # ringing out MM_CALL_STATE_RINGING_OUT
-            'StateReason': Variant('i', 1), # outgoing started MM_CALL_STATE_REASON_OUTGOING_STARTED
-            'Direction': Variant('i', 2), # outgoing MM_CALL_DIRECTION_OUTGOING
+            'State': Variant('i', CallState.RINGING_OUT),
+            'StateReason': Variant('i', CallStateReason.OUTGOING_STARTED),
+            'Direction': Variant('i', CallDirection.OUTGOING),
             'Number': Variant('s', number),
         })
 

@@ -3,6 +3,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import CallState, CallStateReason, CallDirection
 
 class MMCallInterface(ServiceInterface):
     def __init__(self, ofono_client, ofono_interfaces, verbose=False):
@@ -14,9 +15,9 @@ class MMCallInterface(ServiceInterface):
         self.voicecall = '/'
         self.ofono_voicecall = None
         self.props = {
-            'State': Variant('i', 0), # on runtime unknown MM_CALL_STATE_UNKNOWN
-            'StateReason': Variant('i', 0), # on runtime unknown MM_CALL_STATE_REASON_UNKNOWN
-            'Direction': Variant('i', 0), # on runtime unknown MM_CALL_DIRECTION_UNKNOWN
+            'State': Variant('i', CallState.UNKNOWN),
+            'StateReason': Variant('i', CallStateReason.UNKNOWN),
+            'Direction': Variant('i', CallDirection.UNKNOWN),
             'Number': Variant('s', ''),
             'Multiparty': Variant('b', False),
             'AudioPort': Variant('s', ''),
@@ -38,24 +39,24 @@ class MMCallInterface(ServiceInterface):
         if prop == "State":
             if value.value == "active":
                 old_state = self.props['State'].value
-                new_state = 4 # active MM_CALL_STATE_ACTIVE
-                reason = 3 # accepted MM_CALL_STATE_REASON_ACCEPTED
+                new_state = CallState.ACTIVE
+                reason = CallStateReason.ACCEPTED
                 self.props['State'] = Variant('i', new_state)
                 self.props['StateReason'] = Variant('i', reason)
                 self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
                 self.StateChanged(old_state, new_state, reason)
             elif value.value == "alerting":
                 old_state = self.props['State'].value
-                new_state = 2 # ringing out MM_CALL_STATE_RINGING_OUT
-                reason = 1 # outgoing started MM_CALL_STATE_REASON_OUTGOING_STARTED
+                new_state = CallState.RINGING_OUT
+                reason = CallStateReason.OUTGOING_STARTED
                 self.props['State'] = Variant('i', new_state)
                 self.props['StateReason'] = Variant('i', reason)
                 self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
                 self.StateChanged(old_state, new_state, reason)
             elif value.value == "disconnected":
                 old_state = self.props['State'].value
-                new_state = 7 # terminated MM_CALL_STATE_TERMINATED
-                reason = 4 # terminalted MM_CALL_STATE_REASON_TERMINATED
+                new_state = CallState.TERMINATED
+                reason = CallStateReason.TERMINATED
                 self.props['State'] = Variant('i', new_state)
                 self.props['StateReason'] = Variant('i', reason)
                 self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
@@ -65,8 +66,8 @@ class MMCallInterface(ServiceInterface):
     def Start(self):
         ofono2mm_print("Starting call", self.verbose)
         old_state = self.props['State'].value
-        new_state = 4 # active MM_CALL_STATE_ACTIVE
-        reason = 1 # outgoing started MM_CALL_STATE_REASON_OUTGOING_STARTED
+        new_state = CallState.ACTIVE
+        reason = CallStateReason.OUTGOING_STARTED
         self.props['State'] = Variant('i', new_state)
         self.props['StateReason'] = Variant('i', reason)
         self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
@@ -77,8 +78,8 @@ class MMCallInterface(ServiceInterface):
         ofono2mm_print("Accepting call", self.verbose)
         await self.ofono_voicecall.call_answer()
         old_state = self.props['State'].value
-        new_state = 4 # active MM_CALL_STATE_ACTIVE
-        reason = 3 # outgoing started MM_CALL_STATE_REASON_ACCEPTED
+        new_state = CallState.ACTIVE
+        reason = CallStateReason.ACCEPTED
         self.props['State'] = Variant('i', new_state)
         self.props['StateReason'] = Variant('i', reason)
         self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
@@ -89,8 +90,8 @@ class MMCallInterface(ServiceInterface):
         ofono2mm_print(f"Deflecting number {number}", self.verbose)
         await self.ofono_voicecall.call_deflect(number)
         old_state = self.props['State'].value
-        new_state = 7 # terminated MM_CALL_STATE_TERMINATED
-        reason = 9 # deflected MM_CALL_STATE_REASON_DEFLECTED
+        new_state = CallState.TERMINATED
+        reason = CallStateReason.DEFLECTED
         self.props['State'] = Variant('i', new_state)
         self.props['StateReason'] = Variant('i', reason)
         self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
@@ -122,8 +123,8 @@ class MMCallInterface(ServiceInterface):
             await self.ofono_interfaces['org.ofono.VoiceCallManager'].call_hangup_all()
 
         old_state = self.props['State'].value
-        new_state = 7 # terminated MM_CALL_STATE_TERMINATED
-        reason = 4 # terminated MM_CALL_STATE_REASON_TERMINATED
+        new_state = CallState.TERMINATED
+        reason = CallStateReason.TERMINATED
         self.props['State'] = Variant('i', new_state)
         self.props['StateReason'] = Variant('i', reason)
         self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})

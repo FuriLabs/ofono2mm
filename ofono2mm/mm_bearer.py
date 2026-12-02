@@ -8,6 +8,7 @@ from dbus_fast import Variant
 
 from ofono2mm.utils import async_retryable, save_setting, read_setting, netmask_to_prefix
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import BearerAccessTypePreference, BearerAllowedAuth, BearerApnType, BearerIpFamily, BearerIpMethod, BearerRoamingAllowance, ModemPortType
 
 # oFono only replies to Active=True once the data call has actually been set up or has
 # failed. On a modem where setup routinely takes longer than the previous 5s limit, a
@@ -40,23 +41,23 @@ class MMBearerInterface(ServiceInterface):
             "Suspended": Variant('b', False),
             "Multiplexed": Variant('b', True),
             "Ip4Config": Variant('a{sv}', {
-                "method": Variant('u', 3) # on runtime dhcp MM_BEARER_IP_METHOD_DHCP
+                "method": Variant('u', BearerIpMethod.DHCP)
             }),
             "Ip6Config": Variant('a{sv}', {
-                "method": Variant('u', 3) # on runtime dhcp MM_BEARER_IP_METHOD_DHCP
+                "method": Variant('u', BearerIpMethod.DHCP)
             }),
             "ReloadStatsSupported": Variant('b', False),
             "IpTimeout": Variant('u', 0),
             "BearerType": Variant('u', 1),
             "Properties": Variant('a{sv}', {
                 "apn": Variant('s', ''),
-                "ip-type": Variant('u', 4), # hardcoded value ipv4/v6 MM_BEARER_IP_FAMILY_IPV4V6
-                "apn-type": Variant('u', 2), # hardcoded value default internet MM_BEARER_APN_TYPE_DEFAULT
-                "allowed-auth": Variant('u', 0), # on runtime unknown MM_BEARER_ALLOWED_AUTH_UNKNOWN
+                "ip-type": Variant('u', BearerIpFamily.IPV4V6),
+                "apn-type": Variant('u', BearerApnType.DEFAULT),
+                "allowed-auth": Variant('u', BearerAllowedAuth.UNKNOWN),
                 "user": Variant('s', ''),
                 "password": Variant('s', ''),
-                "access-type-preference": Variant('u', 0), # on runtime none MM_BEARER_ACCESS_TYPE_PREFERENCE_NONE
-                "roaming-allowance": Variant('u', 0), # on runtime none MM_BEARER_ROAMING_ALLOWANCE_NONE
+                "access-type-preference": Variant('u', BearerAccessTypePreference.NONE),
+                "roaming-allowance": Variant('u', BearerRoamingAllowance.NONE),
                 "profile-id": Variant('i', -1),
                 "profile-name": Variant('s', ''),
                 "profile-enabled": Variant('b', True),
@@ -147,13 +148,13 @@ class MMBearerInterface(ServiceInterface):
             new_properties['password'] = Variant('s', chosen_password)
 
             if chosen_auth_method == 'none':
-                new_properties['allowed-auth'] = Variant('u', 1) # none MM_BEARER_ALLOWED_AUTH_NONE
+                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.NONE)
             elif chosen_auth_method == 'pap':
-                new_properties['allowed-auth'] = Variant('u', 2) # pap MM_BEARER_ALLOWED_AUTH_PAP
+                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.PAP)
             elif chosen_auth_method == 'chap':
-                new_properties['allowed-auth'] = Variant('u', 3) # chap MM_BEARER_ALLOWED_AUTH_CHAP
+                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.CHAP)
             else:
-                new_properties['allowed-auth'] = Variant('u', 0) # unknown MM_BEARER_ALLOWED_AUTH_UNKNOWN
+                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.UNKNOWN)
 
             ofono_interface = self.ofono_client["ofono_modem"][self.modem_name]['org.ofono.ConnectionManager']
 
@@ -167,9 +168,9 @@ class MMBearerInterface(ServiceInterface):
                 save_setting('roaming', str(roaming_allowed))
 
             if roaming_allowed == True:
-                new_properties['roaming-allowance'] = Variant('u', 2) # roaming partner network MM_BEARER_ROAMING_ALLOWANCE_PARTNER
+                new_properties['roaming-allowance'] = Variant('u', BearerRoamingAllowance.PARTNER)
             elif roaming_allowed == False:
-                new_properties['roaming-allowance'] = Variant('u', 0) # roaming none MM_BEARER_ROAMING_ALLOWANCE_NONE
+                new_properties['roaming-allowance'] = Variant('u', BearerRoamingAllowance.NONE)
 
             self.props['Properties'] = Variant('a{sv}', new_properties)
 
@@ -329,17 +330,17 @@ class MMBearerInterface(ServiceInterface):
         elif propname == "Settings":
             if 'Interface' in value.value:
                 self.props['Interface'] = value.value['Interface']
-                if [value.value['Interface'].value, 2] not in self.mm_modem.props['Ports'].value:
-                    self.mm_modem.props['Ports'].value.append([value.value['Interface'].value, 2]) # port type net MM_MODEM_PORT_TYPE_NET
+                if [value.value['Interface'].value, ModemPortType.NET] not in self.mm_modem.props['Ports'].value:
+                    self.mm_modem.props['Ports'].value.append([value.value['Interface'].value, ModemPortType.NET])
                     self.mm_modem.emit_properties_changed({'Ports': self.mm_modem.props['Ports'].value})
 
-            new_ip4 = {'method': Variant('u', 3)} # default dhcp MM_BEARER_IP_METHOD_DHCP
+            new_ip4 = {'method': Variant('u', BearerIpMethod.DHCP)}
 
             if 'Method' in value.value:
                 if value.value['Method'].value == 'static':
-                    new_ip4['method'] = Variant('u', 2) # static MM_BEARER_IP_METHOD_STATIC
+                    new_ip4['method'] = Variant('u', BearerIpMethod.STATIC)
                 if value.value['Method'].value == 'dhcp':
-                    new_ip4['method'] = Variant('u', 3) # dhcp MM_BEARER_IP_METHOD_DHCP
+                    new_ip4['method'] = Variant('u', BearerIpMethod.DHCP)
 
             if 'Address' in value.value and value.value['Address'].value:
                 new_ip4['address'] = value.value['Address']
@@ -359,15 +360,15 @@ class MMBearerInterface(ServiceInterface):
 
             self.props['Ip4Config'] = Variant('a{sv}', new_ip4)
         elif propname == "IPv6.Settings":
-            new_ip6 = {'method': Variant('u', 3)} # default dhcp MM_BEARER_IP_METHOD_DHCP
+            new_ip6 = {'method': Variant('u', BearerIpMethod.DHCP)}
 
             if 'Method' in value.value:
                 if value.value['Method'].value == 'static':
-                    new_ip6['method'] = Variant('u', 2) # static MM_BEARER_IP_METHOD_STATIC
+                    new_ip6['method'] = Variant('u', BearerIpMethod.STATIC)
                 if value.value['Method'].value == 'dhcp':
-                    new_ip6['method'] = Variant('u', 3) # dhcp MM_BEARER_IP_METHOD_DHCP
+                    new_ip6['method'] = Variant('u', BearerIpMethod.DHCP)
             elif 'Address' in value.value and value.value['Address'].value:
-                new_ip6['method'] = Variant('u', 2) # static MM_BEARER_IP_METHOD_STATIC
+                new_ip6['method'] = Variant('u', BearerIpMethod.STATIC)
 
             if 'Address' in value.value and value.value['Address'].value:
                 new_ip6['address'] = value.value['Address']

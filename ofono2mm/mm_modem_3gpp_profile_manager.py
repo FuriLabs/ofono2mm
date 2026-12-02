@@ -4,6 +4,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import BearerAccessTypePreference, BearerIpFamily, BearerApnType, BearerAllowedAuth, BearerRoamingAllowance
 
 class MMModem3gppProfileManagerInterface(ServiceInterface):
     def __init__(self, ofono_client, modem_name, verbose=False):
@@ -15,13 +16,13 @@ class MMModem3gppProfileManagerInterface(ServiceInterface):
         self.index_field = 'profile-id'
         self.props = {
             "apn": Variant('s', ''),
-            "ip-type": Variant('u', 1),
-            "apn-type": Variant('u', 2),
-            "allowed-auth": Variant('u', 0),
+            "ip-type": Variant('u', BearerIpFamily.IPV4),
+            "apn-type": Variant('u', BearerApnType.DEFAULT),
+            "allowed-auth": Variant('u', BearerAllowedAuth.UNKNOWN),
             "user": Variant('s', ''),
             "password": Variant('s', ''),
-            "roaming-allowance": Variant('u', 0),
-            "access-type-preference": Variant('u', 0),
+            "roaming-allowance": Variant('u', BearerRoamingAllowance.NONE),
+            "access-type-preference": Variant('u', BearerAccessTypePreference.NONE),
             "profile-id": Variant('i', -1),
             "profile-name": Variant('s', ''),
             "profile-enabled": Variant('b', True),
@@ -48,7 +49,7 @@ class MMModem3gppProfileManagerInterface(ServiceInterface):
 
         if "roaming-allowance" in requested_properties:
             roaming_value_variant = requested_properties["roaming-allowance"]
-            roaming_allowed = roaming_value_variant.value != 0
+            roaming_allowed = roaming_value_variant.value != BearerRoamingAllowance.NONE
             try:
                 ofono_interface = self.ofono_client["ofono_modem"][self.modem_name]['org.ofono.ConnectionManager']
                 await ofono_interface.call_set_property("RoamingAllowed", Variant('b', roaming_allowed))

@@ -4,6 +4,7 @@ from dbus_fast import Variant, DBusError
 
 from ofono2mm.mm_cbm import MMCbmInterface
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import CbmState
 
 cbm_i = 0
 
@@ -128,7 +129,7 @@ class MMModemCellBroadcastInterface(ServiceInterface):
         global cbm_i
         mm_cbm_interface = MMCbmInterface(self.verbose)
         mm_cbm_interface.props.update({
-            'State': Variant('u', 2), # hardcoded value received MM_CBM_STATE_RECEIVED
+            'State': Variant('u', CbmState.RECEIVED),
             'Text': Variant('s', text),
             'Channel': Variant('u', topic)
         })
@@ -146,7 +147,7 @@ class MMModemCellBroadcastInterface(ServiceInterface):
         global cbm_i
         mm_cbm_interface = MMCbmInterface(self.verbose)
         mm_cbm_interface.props.update({
-            'State': Variant('u', 2), # hardcoded value received MM_CBM_STATE_RECEIVED
+            'State': Variant('u', CbmState.RECEIVED),
             'Text': Variant('s', text)
         })
 

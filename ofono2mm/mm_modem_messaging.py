@@ -5,6 +5,7 @@ from dbus_fast import Variant, DBusError
 
 from ofono2mm.mm_sms import MMSmsInterface
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import SmsState, SmsPduType, SmsStorage
 
 message_i = 1
 
@@ -20,7 +21,7 @@ class MMModemMessagingInterface(ServiceInterface):
         self.props = {
             'Messages': Variant('ao', []),
             'SupportedStorages': Variant('au', []),
-            'DefaultStorage': Variant('u', 0) # hardcoded value unknown MM_SMS_STORAGE_UNKNOWN
+            'DefaultStorage': Variant('u', SmsStorage.UNKNOWN)
         }
 
     def init_messages(self):
@@ -38,8 +39,8 @@ class MMModemMessagingInterface(ServiceInterface):
         global message_i
         mm_sms_interface = MMSmsInterface(self.verbose)
         mm_sms_interface.props.update({
-            'State': Variant('u', 3), # hardcoded value received MM_SMS_STATE_RECEIVED
-            'PduType': Variant('u', 1), # hardcoded value deliver MM_SMS_PDU_TYPE_DELIVER
+            'State': Variant('u', SmsState.RECEIVED),
+            'PduType': Variant('u', SmsPduType.DELIVER),
             'Number': props.get('Sender', Variant('s', '')),
             'Text': Variant('s', msg),
             'Timestamp': props.get('SentTime', Variant('s', ''))

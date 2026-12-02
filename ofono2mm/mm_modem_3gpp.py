@@ -7,6 +7,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import BearerAllowedAuth, BearerIpFamily, Modem3gppFacility, Modem3gppNetworkAvailability, Modem3gppPacketServiceState, Modem3gppRegistrationState, ModemAccessTechnology
 
 class MMModem3gppInterface(ServiceInterface):
     def __init__(self, ofono_client, modem_name, ofono_interfaces, ofono_interface_props, verbose=False):
@@ -19,13 +20,13 @@ class MMModem3gppInterface(ServiceInterface):
         self.verbose = verbose
         self.props = {
             'Imei': Variant('s', ''),
-            'RegistrationState': Variant('u', 0), # on runtime idle MM_MODEM_3GPP_REGISTRATION_STATE_IDLE
+            'RegistrationState': Variant('u', Modem3gppRegistrationState.IDLE),
             'NetworkRejection': Variant('a{sv}', {
                 'error': Variant('u', 0) # hardcoded value none MM_NETWORK_ERROR_NONE
             }),
             'OperatorCode': Variant('s', ''),
             'OperatorName': Variant('s', ''),
-            'EnabledFacilityLocks': Variant('u', 0), # on runtime none MM_MODEM_3GPP_FACILITY_NONE
+            'EnabledFacilityLocks': Variant('u', Modem3gppFacility.NONE),
             'SubscriptionState': Variant('u', 0), # on runtime unknown MM_MODEM_3GPP_SUBSCRIPTION_STATE_UNKNOWN
             'EpsUeModeOperation': Variant('u', 4), # on runtime CSPS2 MM_MODEM_3GPP_EPS_UE_MODE_OPERATION_CSPS_2
             'Pco': Variant('a(ubay)', []),
@@ -34,10 +35,10 @@ class MMModem3gppInterface(ServiceInterface):
                 'profile-id': Variant('i', 1),
                 'profile-name': Variant('s', ''),
                 'apn': Variant('s', ''),
-                'allowed-auth': Variant('u', 1),
-                'ip-type': Variant('u', 4)
+                'allowed-auth': Variant('u', BearerAllowedAuth.NONE),
+                'ip-type': Variant('u', BearerIpFamily.IPV4V6)
             }),
-            'PacketServiceState': Variant('u', 0), # on runtime unknown MM_MODEM_3GPP_PACKET_SERVICE_STATE_UNKNOWN
+            'PacketServiceState': Variant('u', Modem3gppPacketServiceState.UNKNOWN),
             'Nr5gRegistrationSettings': Variant('a{sv}', {
                 'mico-mode': Variant('u', 0), # hardcoded value unknown MM_MODEM_3GPP_MICO_MODE_UNKNOWN
                 'drx-cycle': Variant('u', 0) # hardcoded value unknown MM_MODEM_3GPP_DRX_CYCLE_UNKNOWN
@@ -61,9 +62,9 @@ class MMModem3gppInterface(ServiceInterface):
         pin_required = sim_props['PinRequired'].value if 'PinRequired' in sim_props.props else None
 
         if 'LockedPins' in sim_props.props and 'pin' in sim_props['LockedPins'].value:
-            self.props['EnabledFacilityLocks'] = Variant('u', 1) # MM_MODEM_3GPP_FACILITY_SIM
+            self.props['EnabledFacilityLocks'] = Variant('u', Modem3gppFacility.SIM)
         else:
-            self.props['EnabledFacilityLocks'] = Variant('u', 0) # MM_MODEM_3GPP_FACILITY_NONE
+            self.props['EnabledFacilityLocks'] = Variant('u', Modem3gppFacility.NONE)
 
         if pin_required is not None and pin_required != 'none':
             return
@@ -82,29 +83,29 @@ class MMModem3gppInterface(ServiceInterface):
             self.props['OperatorCode'] = Variant('s', f'{MCC}{MNC}')
             if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 if self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "unregistered":
-                    self.props['RegistrationState'] = Variant('u', 0) # idle MM_MODEM_3GPP_REGISTRATION_STATE_IDLE
-                    self.props['PacketServiceState'] = Variant('u', 1) # detached MM_MODEM_3GPP_PACKET_SERVICE_STATE_DETACHED
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.IDLE)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.DETACHED)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "registered":
-                    self.props['RegistrationState'] = Variant('u', 1) # home MM_MODEM_3GPP_REGISTRATION_STATE_HOME
-                    self.props['PacketServiceState'] = Variant('u', 2) # attached MM_MODEM_3GPP_PACKET_SERVICE_STATE_ATTACHED
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.HOME)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.ATTACHED)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "searching":
-                    self.props['RegistrationState'] = Variant('u', 2) # searching MM_MODEM_3GPP_REGISTRATION_STATE_SEARCHING
-                    self.props['PacketServiceState'] = Variant('u', 0) # unknown MM_MODEM_3GPP_PACKET_SERVICE_STATE_UNKNOWN
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.SEARCHING)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.UNKNOWN)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "denied":
-                    self.props['RegistrationState'] = Variant('u', 3) # denied MM_MODEM_3GPP_REGISTRATION_STATE_DENIED
-                    self.props['PacketServiceState'] = Variant('u', 0) # unknown MM_MODEM_3GPP_PACKET_SERVICE_STATE_UNKNOWN
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.DENIED)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.UNKNOWN)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "unknown":
-                    self.props['RegistrationState'] = Variant('u', 4) # unknown MM_MODEM_3GPP_REGISTRATION_STATE_UNKNOWN
-                    self.props['PacketServiceState'] = Variant('u', 0) # unknown MM_MODEM_3GPP_PACKET_SERVICE_STATE_UNKNOWN
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.UNKNOWN)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.UNKNOWN)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "roaming":
-                    self.props['RegistrationState'] = Variant('u', 5) # MM_MODEM_3GPP_REGISTRATION_STATE_ROAMING
-                    self.props['PacketServiceState'] = Variant('u', 2) # attached MM_MODEM_3GPP_PACKET_SERVICE_STATE_ATTACHED
+                    self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.ROAMING)
+                    self.props['PacketServiceState'] = Variant('u', Modem3gppPacketServiceState.ATTACHED)
             else:
-                self.props['RegistrationState'] = Variant('u', 4) # unknown MM_MODEM_3GPP_REGISTRATION_STATE_UNKNOWN
+                self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.UNKNOWN)
         else:
             self.props['OperatorName'] = Variant('s', '')
             self.props['OperatorCode'] = Variant('s', '')
-            self.props['RegistrationState'] = Variant('u', 4) # unknown MM_MODEM_3GPP_REGISTRATION_STATE_UNKNOWN
+            self.props['RegistrationState'] = Variant('u', Modem3gppRegistrationState.UNKNOWN)
 
         if 'org.ofono.Modem' in self.ofono_interface_props:
             self.props['Imei'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Serial'].value if 'Serial' in self.ofono_interface_props['org.ofono.Modem'].props else '')
@@ -122,13 +123,13 @@ class MMModem3gppInterface(ServiceInterface):
 
                         self.props['InitialEpsBearerSettings'].value['apn'] = Variant('s', f'{apn}')
                         if auth_method == 'none':
-                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', 1) # none MM_BEARER_ALLOWED_AUTH_NONE
+                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', BearerAllowedAuth.NONE)
                         elif auth_method == 'pap':
-                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', 2) # pap MM_BEARER_ALLOWED_AUTH_PAP
+                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', BearerAllowedAuth.PAP)
                         elif auth_method == 'chap':
-                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', 3) # chap MM_BEARER_ALLOWED_AUTH_CHAP
+                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', BearerAllowedAuth.CHAP)
                         else:
-                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', 0) # unknown MM_BEARER_ALLOWED_AUTH_UNKNOWN
+                            self.props['InitialEpsBearerSettings'].value['allowed-auth'] = Variant('u', BearerAllowedAuth.UNKNOWN)
             except Exception as e:
                 ofono2mm_print(f"Failed to set eps bearer settings: {e}", self.verbose)
 
@@ -177,13 +178,13 @@ class MMModem3gppInterface(ServiceInterface):
             status = ofono_operator[1].get('Status', Variant('s', 'unknown')).value
 
             if status == "unknown":
-                mm_operator.update({'status': Variant('u', 0)})
+                mm_operator.update({'status': Variant('u', Modem3gppNetworkAvailability.UNKNOWN)})
             if status == "available":
-                mm_operator.update({'status': Variant('u', 1)})
+                mm_operator.update({'status': Variant('u', Modem3gppNetworkAvailability.AVAILABLE)})
             if status == "current":
-                mm_operator.update({'status': Variant('u', 2)})
+                mm_operator.update({'status': Variant('u', Modem3gppNetworkAvailability.CURRENT)})
             if status == "forbidden":
-                mm_operator.update({'status': Variant('u', 3)})
+                mm_operator.update({'status': Variant('u', Modem3gppNetworkAvailability.FORBIDDEN)})
 
             name = ofono_operator[1].get('Name', Variant('s', '')).value
             mcc = ofono_operator[1].get('MobileCountryCode', Variant('s', '')).value
@@ -193,17 +194,17 @@ class MMModem3gppInterface(ServiceInterface):
             mm_operator['operator-short'] = Variant('s', name)
             mm_operator['operator-code'] = Variant('s', f"{mcc}{mnc}")
 
-            current_tech = 0
+            current_tech = ModemAccessTechnology.UNKNOWN
             technologies = ofono_operator[1].get('Technologies', Variant('as', [])).value
             for tech in technologies:
                 if tech == "nr":
-                    current_tech |= 1 << 15
+                    current_tech |= ModemAccessTechnology.NR5G
                 elif tech == "lte":
-                    current_tech |= 1 << 14
+                    current_tech |= ModemAccessTechnology.LTE
                 elif tech == "umts":
-                    current_tech |= 1 << 5
+                    current_tech |= ModemAccessTechnology.UMTS
                 elif tech == "gsm":
-                    current_tech |= 1 << 1
+                    current_tech |= ModemAccessTechnology.GSM
 
             mm_operator.update({'access-technology': Variant('u', current_tech)})
             operators.append(mm_operator)
