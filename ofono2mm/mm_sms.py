@@ -4,6 +4,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import SmsState, SmsPduType, SmsStorage
 
 class MMSmsInterface(ServiceInterface):
     def __init__(self, verbose=False):
@@ -11,8 +12,8 @@ class MMSmsInterface(ServiceInterface):
         ofono2mm_print("Initializing SMS interface", verbose)
         self.verbose = verbose
         self.props = {
-            "State": Variant('u', 0), # default value unknown MM_SMS_STATE_UNKNOWN
-            "PduType": Variant('u', 0), # default value unknown MM_SMS_PDU_TYPE_UNKNOWN
+            "State": Variant('u', SmsState.UNKNOWN),
+            "PduType": Variant('u', SmsPduType.UNKNOWN),
             "Number": Variant('s', ''),
             "Text": Variant('s', ''),
             "SMSC": Variant('s', ''),
@@ -25,7 +26,7 @@ class MMSmsInterface(ServiceInterface):
             "Timestamp": Variant('s', ''),
             "DischargeTimestamp": Variant('s', ''),
             "DeliveryState": Variant('u', 0), # hardcoded value received MM_SMS_DELIVERY_STATE_COMPLETED_RECEIVED
-            "Storage": Variant('u', 0) # hardcoded value unknown
+            "Storage": Variant('u', SmsStorage.UNKNOWN)
         }
 
     @method()

@@ -27,7 +27,10 @@ from ofono2mm.mm_modem_cell_broadcast import MMModemCellBroadcastInterface
 from ofono2mm.logging import ofono2mm_print
 from ofono2mm.utils import read_setting, save_setting, netmask_to_prefix
 from ofono2mm.dbus_interface_properties import DBusInterfaceProperties
-from ofono2mm.types import _BANDS
+from ofono2mm.types import (_BANDS, BearerIpFamily, BearerIpMethod, CellType, ContextProtocol,
+                            ModemAccessTechnology, ModemCapability, ModemLock, ModemMode,
+                            ModemPortType, ModemPowerState, ModemState,
+                            ModemStateChangeReason, ModemStateFailedReason)
 
 bearer_i = 0
 
@@ -45,7 +48,7 @@ class MMModemInterface(ServiceInterface):
         self.ofono_modem = self.ofono_proxy['org.ofono.Modem']
         self.ofono_interfaces = {}
         self.ofono_interface_props = DBusInterfaceProperties(self.ofono_proxy, verbose)
-        self.mm_cell_type = 0 # on runtime unknown MM_CELL_TYPE_UNKNOWN
+        self.mm_cell_type = CellType.UNKNOWN
         self.mm_sim_interface = None
         self.mm_modem3gpp_interface = None
         self.mm_modem3gpp_ussd_interface = None
@@ -99,8 +102,8 @@ class MMModemInterface(ServiceInterface):
             'SimSlots': Variant('ao', [f'/org/freedesktop/ModemManager1/SIM/{self.index}']),
             'PrimarySimSlot': Variant('u', 0),
             'Bearers': Variant('ao', []),
-            'SupportedCapabilities': Variant('au', [0]), # on runtime none MM_MODEM_CAPABILITY_NONE
-            'CurrentCapabilities': Variant('u', 0), # on runtime none MM_MODEM_CAPABILITY_NONE
+            'SupportedCapabilities': Variant('au', [ModemCapability.NONE]),
+            'CurrentCapabilities': Variant('u', ModemCapability.NONE),
             'MaxBearers': Variant('u', 4),
             'MaxActiveBearers': Variant('u', 2),
             'MaxActiveMultiplexedBearers': Variant('u', 2),
@@ -116,21 +119,21 @@ class MMModemInterface(ServiceInterface):
             'Drivers': Variant('as', ['binder']),
             'Plugin': Variant('s', 'ofono2mm'),
             'PrimaryPort': Variant('s', self.modem_name),
-            'Ports': Variant('a(su)', [[self.modem_name, 1]]), # unknown MM_MODEM_PORT_TYPE_UNKNOWN
+            'Ports': Variant('a(su)', [[self.modem_name, ModemPortType.UNKNOWN]]),
             'EquipmentIdentifier': Variant('s', ''),
-            'UnlockRequired': Variant('u', 0), # on runtime unknown MM_MODEM_LOCK_UNKNOWN
+            'UnlockRequired': Variant('u', ModemLock.UNKNOWN),
             'UnlockRetries': Variant('a{uu}', {}),
-            'State': Variant('i', 6), # on runtime enabled MM_MODEM_STATE_ENABLED
-            'StateFailedReason': Variant('u', 0), # on runtime unknown MM_MODEM_STATE_CHANGE_REASON_UNKNOWN
-            'AccessTechnologies': Variant('u', 0), # on runtime unknown MM_MODEM_ACCESS_TECHNOLOGY_UNKNOWN
+            'State': Variant('i', ModemState.ENABLED),
+            'StateFailedReason': Variant('u', ModemStateFailedReason.NONE),
+            'AccessTechnologies': Variant('u', ModemAccessTechnology.UNKNOWN),
             'SignalQuality': Variant('(ub)', [0, False]),
             'OwnNumbers': Variant('as', []),
-            'PowerState': Variant('u', 3), # on runtime power on MM_MODEM_POWER_STATE_ON
-            'SupportedModes': Variant('a(uu)', [[0, 0]]), # on runtime allowed mode none, preferred mode none MM_MODEM_MODE_NONE
-            'CurrentModes': Variant('(uu)', [0, 0]), # on runtime allowed mode none, preferred mode none MM_MODEM_MODE_NONE
+            'PowerState': Variant('u', ModemPowerState.ON),
+            'SupportedModes': Variant('a(uu)', [[ModemMode.NONE, ModemMode.NONE]]), # allowed, preferred
+            'CurrentModes': Variant('(uu)', [ModemMode.NONE, ModemMode.NONE]), # allowed, preferred
             'SupportedBands': Variant('au', []),
             'CurrentBands': Variant('au', []),
-            'SupportedIpFamilies': Variant('u', 7) # hardcoded value ipv4, ipv6 and ipv4v6 MM_BEARER_IP_FAMILY_IPV4 | MM_BEARER_IP_FAMILY_IPV6 | MM_BEARER_IP_FAMILY_IPV4V6
+            'SupportedIpFamilies': Variant('u', BearerIpFamily.IPV4 | BearerIpFamily.IPV6 | BearerIpFamily.IPV4V6)
         }
 
         self.loop.create_task(self.init_ofono_interfaces())
@@ -468,7 +471,7 @@ class MMModemInterface(ServiceInterface):
                 mm_bearer_interface = MMBearerInterface(self.ofono_client, self.modem_name, self.ofono_interfaces, self, self.verbose)
                 self.mm_bearer_interfaces.append(mm_bearer_interface)
 
-                ipv4_method = 0
+                ipv4_method = BearerIpMethod.UNKNOWN
                 ipv4_address = ''
                 ipv4_prefix = 0
                 ipv4_dns = []
@@ -478,9 +481,9 @@ class MMModemInterface(ServiceInterface):
                     settings = ctx[1]['Settings'].value
                     if 'Method' in settings:
                         if settings['Method'].value == "static":
-                            ipv4_method = 2
+                            ipv4_method = BearerIpMethod.STATIC
                         elif settings['Method'].value == "dhcp":
-                            ipv4_method = 3
+                            ipv4_method = BearerIpMethod.DHCP
 
                     if 'Address' in settings:
                         ipv4_address = settings['Address'].value
@@ -495,7 +498,7 @@ class MMModemInterface(ServiceInterface):
                     if 'Gateway' in settings:
                         ipv4_gateway = settings['Gateway'].value
 
-                ipv6_method = 0
+                ipv6_method = BearerIpMethod.UNKNOWN
                 ipv6_address = ''
                 ipv6_prefix = 0
                 ipv6_dns = []
@@ -505,7 +508,7 @@ class MMModemInterface(ServiceInterface):
                     ipv6_settings = ctx[1]['IPv6.Settings'].value
 
                     if 'Address' in ipv6_settings and ipv6_settings['Address'].value:
-                        ipv6_method = 2  # static
+                        ipv6_method = BearerIpMethod.STATIC
                         ipv6_address = ipv6_settings['Address'].value
 
                     if 'PrefixLength' in ipv6_settings:
@@ -545,9 +548,9 @@ class MMModemInterface(ServiceInterface):
                 })
 
                 if 'Settings' in ctx[1] and 'Interface' in ctx[1]['Settings'].value:
-                    port = [ctx[1]['Settings'].value['Interface'].value, 2]
+                    port = [ctx[1]['Settings'].value['Interface'].value, ModemPortType.NET]
                     if port not in self.props['Ports'].value:
-                        self.props['Ports'].value.append(port) # port type net MM_MODEM_PORT_TYPE_NET
+                        self.props['Ports'].value.append(port)
                         self.emit_properties_changed({'Ports': self.props['Ports'].value})
 
                 ofono_ctx_interface = self.ofono_client["ofono_context"][ctx[0]]["org.ofono.ConnectionContext"]
@@ -581,7 +584,7 @@ class MMModemInterface(ServiceInterface):
             mm_bearer_interface = MMBearerInterface(self.ofono_client, self.modem_name, self.ofono_interfaces, self, self.verbose)
             self.mm_bearer_interfaces.append(mm_bearer_interface)
 
-            ipv4_method = 0
+            ipv4_method = BearerIpMethod.UNKNOWN
             ipv4_address = ''
             ipv4_prefix = 0
             ipv4_dns = []
@@ -591,9 +594,9 @@ class MMModemInterface(ServiceInterface):
                 settings = properties['Settings'].value
                 if 'Method' in settings:
                     if settings['Method'].value == "static":
-                        ipv4_method = 2
+                        ipv4_method = BearerIpMethod.STATIC
                     elif settings['Method'].value == "dhcp":
-                        ipv4_method = 3
+                        ipv4_method = BearerIpMethod.DHCP
 
                 if 'Address' in settings:
                     ipv4_address = settings['Address'].value
@@ -608,7 +611,7 @@ class MMModemInterface(ServiceInterface):
                 if 'Gateway' in settings:
                     ipv4_gateway = settings['Gateway'].value
 
-            ipv6_method = 0
+            ipv6_method = BearerIpMethod.UNKNOWN
             ipv6_address = ''
             ipv6_prefix = 0
             ipv6_dns = []
@@ -618,7 +621,7 @@ class MMModemInterface(ServiceInterface):
                 ipv6_settings = properties['IPv6.Settings'].value
 
                 if 'Address' in ipv6_settings and ipv6_settings['Address'].value:
-                    ipv6_method = 2  # static
+                    ipv6_method = BearerIpMethod.STATIC
                     ipv6_address = ipv6_settings['Address'].value
 
                 if 'PrefixLength' in ipv6_settings:
@@ -708,7 +711,7 @@ class MMModemInterface(ServiceInterface):
         old_props = deepcopy(self.props)
 
         old_state = self.props['State'].value
-        self.props['UnlockRequired'] = Variant('u', 1) # modem is unlocked MM_MODEM_LOCK_NONE
+        self.props['UnlockRequired'] = Variant('u', ModemLock.NONE)
         if 'Powered' in self.ofono_interface_props['org.ofono.Modem'].props and self.ofono_interface_props['org.ofono.Modem']['Powered'].value and 'org.ofono.SimManager' in self.ofono_interface_props and self.enabled:
             if 'Present' in self.ofono_interface_props['org.ofono.SimManager'].props:
                 if not self.was_powered:
@@ -725,51 +728,51 @@ class MMModemInterface(ServiceInterface):
                     sim_props = self.ofono_interface_props['org.ofono.SimManager']
                     pin_required = sim_props['PinRequired'].value if 'PinRequired' in sim_props.props else None
                     if pin_required is None or pin_required == 'none':
-                        self.props['UnlockRequired'] = Variant('u', 1) # modem is unlocked MM_MODEM_LOCK_NONE
+                        self.props['UnlockRequired'] = Variant('u', ModemLock.NONE)
                         if self.ofono_interface_props['org.ofono.Modem']['Online'].value:
                             if 'org.ofono.NetworkRegistration' in self.ofono_interface_props:
                                 if ("Status" in self.ofono_interface_props['org.ofono.NetworkRegistration'].props):
                                     if self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'registered' or self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'roaming':
-                                        self.props['State'] = Variant('i', 8) # modem is registered MM_MODEM_STATE_REGISTERED
+                                        self.props['State'] = Variant('i', ModemState.REGISTERED)
                                         if 'Strength' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                                             self.props['SignalQuality'] = Variant('(ub)', [self.ofono_interface_props['org.ofono.NetworkRegistration']['Strength'].value, True])
                                     elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'searching':
-                                        self.props['State'] = Variant('i', 7) # modem is searching MM_MODEM_STATE_SEARCHING
+                                        self.props['State'] = Variant('i', ModemState.SEARCHING)
                                     else:
-                                        self.props['State'] = Variant('i', 6) # modem is enabled MM_MODEM_STATE_ENABLED
+                                        self.props['State'] = Variant('i', ModemState.ENABLED)
                                 else:
-                                    self.props['State'] = Variant('i', 6) # modem is enabled MM_MODEM_STATE_ENABLED
+                                    self.props['State'] = Variant('i', ModemState.ENABLED)
                             else:
-                                self.props['State'] = Variant('i', 6) # modem is enabled MM_MODEM_STATE_ENABLED
+                                self.props['State'] = Variant('i', ModemState.ENABLED)
                         else:
-                            self.props['State'] = Variant('i', 3) # modem is disabled MM_MODEM_STATE_DISABLED
+                            self.props['State'] = Variant('i', ModemState.DISABLED)
 
-                        self.props['UnlockRequired'] = Variant('u', 1) # modem is unlocked MM_MODEM_LOCK_NONE
+                        self.props['UnlockRequired'] = Variant('u', ModemLock.NONE)
                     else:
-                        self.props['UnlockRequired'] = Variant('u', 2) # modem needs a pin MM_MODEM_LOCK_SIM_PIN
-                        self.props['State'] = Variant('i', 2) # modem is locked MM_MODEM_STATE_LOCKED
+                        self.props['UnlockRequired'] = Variant('u', ModemLock.SIM_PIN)
+                        self.props['State'] = Variant('i', ModemState.LOCKED)
                         self.locked = True
 
                     self.props['Sim'] = self.sim
-                    self.props['StateFailedReason'] = Variant('u', 0) # no failure MM_MODEM_STATE_FAILED_REASON_NONE
+                    self.props['StateFailedReason'] = Variant('u', ModemStateFailedReason.NONE)
                 else:
                     self.props['Sim'] = Variant('o', '/')
-                    self.props['State'] = Variant('i', -1) # state unknown
-                    self.props['StateFailedReason'] = Variant('u', 2) # sim missing MM_MODEM_STATE_FAILED_REASON_SIM_MISSING
+                    self.props['State'] = Variant('i', ModemState.FAILED)
+                    self.props['StateFailedReason'] = Variant('u', ModemStateFailedReason.SIM_MISSING)
             else:
-                self.props['State'] = Variant('i', -1) # state unknown
-                self.props['StateFailedReason'] = Variant('u', 2) # sim missing MM_MODEM_STATE_FAILED_REASON_SIM_MISSING
+                self.props['State'] = Variant('i', ModemState.FAILED)
+                self.props['StateFailedReason'] = Variant('u', ModemStateFailedReason.SIM_MISSING)
 
-            self.props['PowerState'] = Variant('i', 3) # power is on MM_MODEM_POWER_STATE_ON
+            self.props['PowerState'] = Variant('i', ModemPowerState.ON)
 
-            lock_state = self.props['UnlockRequired'].value > 1
+            lock_state = self.props['UnlockRequired'].value > ModemLock.NONE
             if self.locked == True and self.locked != lock_state:
                 self.locked = False
                 await self.sim_unlocked()
         else:
             self.was_powered = False
-            self.props['State'] = Variant('i', 3) # modem is disabled MM_MODEM_STATE_DISABLED
-            self.props['PowerState'] = Variant('i', 1) # power is off MM_MODEM_POWER_STATE_OFF
+            self.props['State'] = Variant('i', ModemState.DISABLED)
+            self.props['PowerState'] = Variant('i', ModemPowerState.OFF)
 
         if 'org.ofono.SimManager' in self.ofono_interface_props:
             self.props['OwnNumbers'] = Variant('as', self.ofono_interface_props['org.ofono.SimManager']['SubscriberNumbers'].value if 'SubscriberNumbers' in self.ofono_interface_props['org.ofono.SimManager'].props else [])
@@ -777,40 +780,40 @@ class MMModemInterface(ServiceInterface):
             if 'Retries' in self.ofono_interface_props['org.ofono.SimManager'].props:
                 unlock_retries = {}
                 if 'pin' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[2] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['pin'] # MM_MODEM_LOCK_SIM_PIN
+                    unlock_retries[ModemLock.SIM_PIN] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['pin']
 
                 if 'pin2' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[3] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['pin2'] # MM_MODEM_LOCK_SIM_PIN2
+                    unlock_retries[ModemLock.SIM_PIN2] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['pin2']
 
                 if 'puk' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[4] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['puk'] # MM_MODEM_LOCK_SIM_PUK
+                    unlock_retries[ModemLock.SIM_PUK] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['puk']
 
                 if 'puk2' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[5] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['puk2'] # MM_MODEM_LOCK_SIM_PUK2
+                    unlock_retries[ModemLock.SIM_PUK2] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['puk2']
 
                 if 'service' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[6] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['service'] # MM_MODEM_LOCK_PH_SP_PIN
+                    unlock_retries[ModemLock.PH_SP_PIN] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['service']
 
                 if 'servicepuk' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[7] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['servicepuk'] # MM_MODEM_LOCK_PH_SP_PUK
+                    unlock_retries[ModemLock.PH_SP_PUK] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['servicepuk']
 
                 if 'network' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[8] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['network'] # MM_MODEM_LOCK_PH_NET_PIN
+                    unlock_retries[ModemLock.PH_NET_PIN] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['network']
 
                 if 'networkpuk' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[9] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['networkpuk'] # MM_MODEM_LOCK_PH_NET_PUK
+                    unlock_retries[ModemLock.PH_NET_PUK] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['networkpuk']
 
                 if 'corp' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[11] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['corp'] # MM_MODEM_LOCK_PH_CORP_PIN
+                    unlock_retries[ModemLock.PH_CORP_PIN] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['corp']
 
                 if 'corppuk' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[12] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['corppuk'] # MM_MODEM_LOCK_PH_CORP_PUK
+                    unlock_retries[ModemLock.PH_CORP_PUK] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['corppuk']
 
                 if 'netsub' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[15] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['netsub'] # MM_MODEM_LOCK_PH_NETSUB_PIN
+                    unlock_retries[ModemLock.PH_NETSUB_PIN] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['netsub']
 
                 if 'netsubpuk' in self.ofono_interface_props['org.ofono.SimManager']['Retries'].value:
-                    unlock_retries[16] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['netsubpuk'] # MM_MODEM_LOCK_PH_NETSUB_PUK
+                    unlock_retries[ModemLock.PH_NETSUB_PUK] = self.ofono_interface_props['org.ofono.SimManager']['Retries'].value['netsubpuk']
             else:
                 unlock_retries = {}
 
@@ -819,50 +822,50 @@ class MMModemInterface(ServiceInterface):
             self.props['OwnNumbers'] = Variant('as', [])
             self.props['UnlockRetries'] = Variant('a{uu}', {})
 
-        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['State'].value == 8:
+        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['State'].value == ModemState.REGISTERED:
             if "Technology" in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
-                current_tech = 0
+                current_tech = ModemAccessTechnology.UNKNOWN
                 if self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "nr":
-                    current_tech |= 1 << 15 # network is 5g MM_MODEM_ACCESS_TECHNOLOGY_5GNR
-                    self.mm_cell_type = 6 # cell type is 5g MM_CELL_TYPE_5GNR
+                    current_tech |= ModemAccessTechnology.NR5G
+                    self.mm_cell_type = CellType.NR5G
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "lte":
-                    current_tech |= 1 << 14 # network is lte MM_MODEM_ACCESS_TECHNOLOGY_LTE
-                    self.mm_cell_type = 5 # cell type is lte MM_CELL_TYPE_LTE
+                    current_tech |= ModemAccessTechnology.LTE
+                    self.mm_cell_type = CellType.LTE
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hspap":
-                    current_tech |= 1 << 9 # network is hspa plus MM_MODEM_ACCESS_TECHNOLOGY_HSPA_PLUS
-                    self.mm_cell_type = 3 # cell type is umts MM_CELL_TYPE_UMTS
+                    current_tech |= ModemAccessTechnology.HSPA_PLUS
+                    self.mm_cell_type = CellType.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hspa":
-                    current_tech |= 1 << 8 # network is hspa MM_MODEM_ACCESS_TECHNOLOGY_HSPA
-                    self.mm_cell_type = 3 # cell type is umts MM_CELL_TYPE_UMTS
+                    current_tech |= ModemAccessTechnology.HSPA
+                    self.mm_cell_type = CellType.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hsupa":
-                    current_tech |= 1 << 7 # network is hsupa MM_MODEM_ACCESS_TECHNOLOGY_HSUPA
-                    self.mm_cell_type = 3 # cell type is umts MM_CELL_TYPE_UMTS
+                    current_tech |= ModemAccessTechnology.HSUPA
+                    self.mm_cell_type = CellType.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hsdpa":
-                    current_tech |= 1 << 6 # network is hsdpa MM_MODEM_ACCESS_TECHNOLOGY_HSDPA
-                    self.mm_cell_type = 3 # cell type is umts MM_CELL_TYPE_UMTS
+                    current_tech |= ModemAccessTechnology.HSDPA
+                    self.mm_cell_type = CellType.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "umts":
-                    current_tech |= 1 << 5 # network is umts MM_MODEM_ACCESS_TECHNOLOGY_UMTS
-                    self.mm_cell_type = 3 # cell type is umts MM_CELL_TYPE_UMTS
+                    current_tech |= ModemAccessTechnology.UMTS
+                    self.mm_cell_type = CellType.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "edge":
-                    current_tech |= 1 << 4 # network is edge MM_MODEM_ACCESS_TECHNOLOGY_EDGE
-                    self.mm_cell_type = 2 # cell type is gsm MM_CELL_TYPE_GSM
+                    current_tech |= ModemAccessTechnology.EDGE
+                    self.mm_cell_type = CellType.GSM
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "gprs":
-                    current_tech |= 1 << 3 # network is gprs MM_MODEM_ACCESS_TECHNOLOGY_GPRS
-                    self.mm_cell_type = 2 # cell type is gsm MM_CELL_TYPE_GSM
+                    current_tech |= ModemAccessTechnology.GPRS
+                    self.mm_cell_type = CellType.GSM
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "gsm":
-                    current_tech |= 1 << 1 # network is gsm MM_MODEM_ACCESS_TECHNOLOGY_GSM
-                    self.mm_cell_type = 2 # cell type is gsm MM_CELL_TYPE_GSM
+                    current_tech |= ModemAccessTechnology.GSM
+                    self.mm_cell_type = CellType.GSM
 
                 self.props['AccessTechnologies'] = Variant('u', current_tech)
             else:
-                self.props['AccessTechnologies'] = Variant('u', 0) # network is unknown MM_MODEM_ACCESS_TECHNOLOGY_UNKNOWN
+                self.props['AccessTechnologies'] = Variant('u', ModemAccessTechnology.UNKNOWN)
         else:
-            self.props['AccessTechnologies'] = Variant('u', 0)
+            self.props['AccessTechnologies'] = Variant('u', ModemAccessTechnology.UNKNOWN)
             self.props['SignalQuality'] = Variant('(ub)', [0, False])
 
-        caps = 0
-        modes = 0
-        pref = 0
+        caps = ModemCapability.NONE
+        modes = ModemMode.NONE
+        pref = ModemMode.NONE
         supported_bands = []
         gsm_bands = [1, 2, 3, 4, 14, 15, 16, 17, 18, 19, 20]
         umts_bands = [5, 6, 7, 8, 9, 10, 11, 12, 13, 210, 211, 212, 213, 214, 219, 220, 221, 222, 225, 226, 232]
@@ -872,32 +875,32 @@ class MMModemInterface(ServiceInterface):
             if 'AvailableTechnologies' in self.ofono_interface_props['org.ofono.RadioSettings'].props:
                 ofono_techs = self.ofono_interface_props['org.ofono.RadioSettings']['AvailableTechnologies'].value
                 if 'gsm' in ofono_techs:
-                    caps |= 4
-                    modes |= 2
+                    caps |= ModemCapability.GSM_UMTS
+                    modes |= ModemMode.MODE_2G
                     supported_bands.extend(gsm_bands)
                 if 'umts' in ofono_techs:
-                    caps |= 4
-                    modes |= 4
+                    caps |= ModemCapability.GSM_UMTS
+                    modes |= ModemMode.MODE_3G
                     supported_bands.extend(umts_bands)
                 if 'lte' in ofono_techs:
-                    caps |= 8
-                    modes |= 8
+                    caps |= ModemCapability.LTE
+                    modes |= ModemMode.MODE_4G
                     supported_bands.extend(lte_bands)
                 if 'nr' in ofono_techs:
-                    caps |= 64
-                    modes |= 16
+                    caps |= ModemCapability.NR5G
+                    modes |= ModemMode.MODE_5G
                     supported_bands.extend(nr_bands)
 
             if 'TechnologyPreference' in self.ofono_interface_props['org.ofono.RadioSettings'].props:
                 ofono_pref =  self.ofono_interface_props['org.ofono.RadioSettings']['TechnologyPreference'].value
                 if ofono_pref == 'nr':
-                    pref = 16 # current mode nr MM_MODEM_MODE_5G
+                    pref = ModemMode.MODE_5G
                 if ofono_pref == 'lte':
-                    pref = 8 # current mode lte MM_MODEM_MODE_4G
+                    pref = ModemMode.MODE_4G
                 if ofono_pref == 'umts':
-                    pref = 4 # current mode umts MM_MODEM_MODE_3G
+                    pref = ModemMode.MODE_3G
                 if ofono_pref == 'gsm':
-                    pref = 2 # current mode gsm MM_MODEM_MODE_2G
+                    pref = ModemMode.MODE_2G
 
         self.props['CurrentCapabilities'] = Variant('u', caps)
         self.props['SupportedCapabilities'] = Variant('au', [caps])
@@ -905,46 +908,47 @@ class MMModemInterface(ServiceInterface):
         self.props['CurrentBands'] = Variant('au', supported_bands)
         self.props['SupportedBands'] = Variant('au', supported_bands)
 
-        if caps == 0:
-            self.props['CurrentCapabilities'] = Variant('u', 8) # lte MM_MODEM_CAPABILITY_LTE
-            self.props['SupportedCapabilities'] = Variant('au', [8]) # lte MM_MODEM_CAPABILITY_LTE
+        if caps == ModemCapability.NONE:
+            self.props['CurrentCapabilities'] = Variant('u', ModemCapability.LTE)
+            self.props['SupportedCapabilities'] = Variant('au', [ModemCapability.LTE])
+
+        # [allowed, preferred] pairs. Kept as plain ints since they're sent over
+        # D-Bus and round-tripped through the saved "current_mode" setting.
+        mode_none = ModemMode.NONE
+        mode_2g = ModemMode.MODE_2G
+        mode_3g = ModemMode.MODE_3G
+        mode_4g = ModemMode.MODE_4G
+        mode_5g = ModemMode.MODE_5G
+        mode_2g_3g = mode_2g | mode_3g
+        mode_2g_4g = mode_2g | mode_4g
+        mode_3g_4g = mode_3g | mode_4g
+        mode_2g_3g_4g = mode_2g | mode_3g | mode_4g
+        mode_2g_3g_4g_5g = mode_2g_3g_4g | mode_5g
 
         supported_modes = []
-        if modes == 30: # gsm umts lte nr
-            supported_modes.append([30, 16]) # nr
-            supported_modes.append([30, 8]) # lte
-            supported_modes.append([30, 4]) # umts
-            supported_modes.append([30, 2]) # gsm
-            supported_modes.append([14, 8]) # lte
-            supported_modes.append([14, 4]) # umts
-            supported_modes.append([14, 2]) # gsm
-            supported_modes.append([12, 8]) # lte
-            supported_modes.append([12, 4]) # umts
-            supported_modes.append([10, 8]) # lte
-            supported_modes.append([10, 2]) # gsm
-            supported_modes.append([6, 4]) # umts
-            supported_modes.append([6, 2]) # gsm
-            supported_modes.append([8, 0]) # none
-            supported_modes.append([4, 0]) # none
-            supported_modes.append([2, 0]) # none
-        if modes == 14: # gsm umts lte
-            supported_modes.append([14, 8]) # lte
-            supported_modes.append([14, 4]) # umts
-            supported_modes.append([14, 2]) # gsm
-            supported_modes.append([12, 8]) # lte
-            supported_modes.append([12, 4]) # umts
-            supported_modes.append([10, 8]) # lte
-            supported_modes.append([10, 2]) # gsm
-            supported_modes.append([6, 4]) # umts
-            supported_modes.append([6, 2]) # gsm
-            supported_modes.append([8, 0]) # none
-            supported_modes.append([4, 0]) # none
-            supported_modes.append([2, 0]) # none
-        if modes == 6: # gsm umts
-            supported_modes.append([6, 4]) # umts
-            supported_modes.append([2, 0]) # none
-        if modes == 2: # gsm
-            supported_modes.append([2, 0]) # none
+        if modes == mode_2g_3g_4g_5g:
+            supported_modes.append([mode_2g_3g_4g_5g, mode_5g])
+            supported_modes.append([mode_2g_3g_4g_5g, mode_4g])
+            supported_modes.append([mode_2g_3g_4g_5g, mode_3g])
+            supported_modes.append([mode_2g_3g_4g_5g, mode_2g])
+        if modes in (mode_2g_3g_4g_5g, mode_2g_3g_4g):
+            supported_modes.append([mode_2g_3g_4g, mode_4g])
+            supported_modes.append([mode_2g_3g_4g, mode_3g])
+            supported_modes.append([mode_2g_3g_4g, mode_2g])
+            supported_modes.append([mode_3g_4g, mode_4g])
+            supported_modes.append([mode_3g_4g, mode_3g])
+            supported_modes.append([mode_2g_4g, mode_4g])
+            supported_modes.append([mode_2g_4g, mode_2g])
+            supported_modes.append([mode_2g_3g, mode_3g])
+            supported_modes.append([mode_2g_3g, mode_2g])
+            supported_modes.append([mode_4g, mode_none])
+            supported_modes.append([mode_3g, mode_none])
+            supported_modes.append([mode_2g, mode_none])
+        if modes == mode_2g_3g:
+            supported_modes.append([mode_2g_3g, mode_3g])
+            supported_modes.append([mode_2g, mode_none])
+        if modes == mode_2g:
+            supported_modes.append([mode_2g, mode_none])
 
         self.props['SupportedModes'] = Variant('a(uu)', supported_modes)
         if self.selected_current_mode in supported_modes:
@@ -954,13 +958,13 @@ class MMModemInterface(ServiceInterface):
             if self.selected_current_mode in supported_modes:
                 self.props['CurrentModes'] = Variant('(uu)', self.selected_current_mode)
             else:
-                self.props['CurrentModes'] = Variant('(uu)', [8, 0])
+                self.props['CurrentModes'] = Variant('(uu)', [mode_4g, mode_none])
         else:
-            self.props['CurrentModes'] = Variant('(uu)', [8, 0]) # allowed 4g, preferred none
+            self.props['CurrentModes'] = Variant('(uu)', [mode_4g, mode_none])
 
         if supported_modes == []:
-            self.props['SupportedModes'] = Variant('a(uu)', [[0, 0]]) # allowed mode none, preferred mode none MM_MODEM_MODE_NONE
-            self.props['CurrentModes'] = Variant('(uu)', [0, 0]) # allowed mode none, preferred mode none MM_MODEM_MODE_NONE
+            self.props['SupportedModes'] = Variant('a(uu)', [[mode_none, mode_none]])
+            self.props['CurrentModes'] = Variant('(uu)', [mode_none, mode_none])
 
         self.props['EquipmentIdentifier'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Serial'].value if 'Serial' in self.ofono_interface_props['org.ofono.Modem'].props else '')
         self.props['HardwareRevision'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Revision'].value if 'Revision' in self.ofono_interface_props['org.ofono.Modem'].props else '')
@@ -969,7 +973,7 @@ class MMModemInterface(ServiceInterface):
         self.props['Model'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Model'].value if 'Model' in self.ofono_interface_props['org.ofono.Modem'].props else 'binder')
 
         if old_state != self.props['State'].value:
-            self.StateChanged(old_state, self.props['State'].value, 0)
+            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
         changed_props = {}
         for prop in self.props:
@@ -983,7 +987,7 @@ class MMModemInterface(ServiceInterface):
     async def Enable(self, enable: 'b'):
         ofono2mm_print(f"Enable with state {enable}", self.verbose)
 
-        if self.props['State'].value == -1:
+        if self.props['State'].value == ModemState.FAILED:
             ofono2mm_print("Modem is in an unknown state, skipping", self.verbose)
             return
 
@@ -1002,8 +1006,8 @@ class MMModemInterface(ServiceInterface):
                 ofono2mm_print(f"Failed to enable with state {enable}: {e}", self.verbose)
 
         old_state = self.props['State'].value
-        self.props['State'] = Variant('i', 6 if enable else 3) # 6 is STATE_ENABLED, 3 is STATE_DISABLED
-        self.StateChanged(old_state, self.props['State'].value, 0)
+        self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
+        self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
         self.emit_properties_changed({'State': self.props['State'].value})
 
         await self.set_props()
@@ -1130,8 +1134,8 @@ class MMModemInterface(ServiceInterface):
         await self.ofono_modem.call_set_property('Powered', Variant('b', True))
 
         old_state = self.props['State'].value
-        self.props['State'] = Variant('i', 6)  # 6 typically represents an enabled state
-        self.StateChanged(old_state, self.props['State'].value, 0)
+        self.props['State'] = Variant('i', ModemState.ENABLED)
+        self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
         self.emit_properties_changed({'State': self.props['State'].value})
 
         await self.ofono_modem.call_set_property('Online', Variant('b', True))
@@ -1147,8 +1151,8 @@ class MMModemInterface(ServiceInterface):
         await self.ofono_modem.call_set_property('Powered', Variant('b', True))
 
         old_state = self.props['State'].value
-        self.props['State'] = Variant('i', 6)  # 6 typically represents an enabled state
-        self.StateChanged(old_state, self.props['State'].value, 0)
+        self.props['State'] = Variant('i', ModemState.ENABLED)
+        self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
         self.emit_properties_changed({'State': self.props['State'].value})
 
         await self.ofono_modem.call_set_property('Online', Variant('b', True))
@@ -1159,13 +1163,13 @@ class MMModemInterface(ServiceInterface):
     async def SetPowerState(self, state: 'u'):
         ofono2mm_print(f"Setting power state to {state}", self.verbose)
 
-        if self.props['State'].value != 3:
+        if self.props['State'].value != ModemState.DISABLED:
             ofono2mm_print("SetPowerState ignored, modem is disabled", self.verbose)
             return
 
-        if state == 1:
+        if state == ModemPowerState.OFF:
             self.was_powered = False
-        elif state in [2, 3]:  # If state is 'on' or 'low'
+        elif state in (ModemPowerState.LOW, ModemPowerState.ON):
             self.was_powered = True
 
         await self.ofono_modem.call_set_property('Powered', Variant('b', True))
@@ -1189,20 +1193,20 @@ class MMModemInterface(ServiceInterface):
                 # Do nothing for now. This doesn't work well.
                 return
 
-            if modes[1] == 16:
+            if modes[1] == ModemMode.MODE_5G:
                 await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'nr'))
-            if modes[1] == 8:
+            if modes[1] == ModemMode.MODE_4G:
                 await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'lte'))
-            if modes[1] == 4:
+            if modes[1] == ModemMode.MODE_3G:
                 await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'umts'))
-            if modes[1] == 0:
-                if modes[0] == 2:
+            if modes[1] == ModemMode.NONE:
+                if modes[0] == ModemMode.MODE_2G:
                     await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'gsm'))
-                elif modes[0] == 4:
+                elif modes[0] == ModemMode.MODE_3G:
                     await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'umts'))
-                elif modes[0] == 8:
+                elif modes[0] == ModemMode.MODE_4G:
                     await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'lte'))
-                elif modes[0] == 16:
+                elif modes[0] == ModemMode.MODE_5G:
                     await self.ofono_proxy['org.ofono.RadioSettings'].call_set_property('TechnologyPreference', Variant('s', 'nr'))
 
             self.selected_current_mode = modes
@@ -1280,7 +1284,7 @@ class MMModemInterface(ServiceInterface):
 
         cell_info = {
             "cell-type": Variant("u", self.mm_cell_type),
-            "serving": Variant("b", self.props['State'].value == 8), # 8 should mean its registered correctly to a network
+            "serving": Variant("b", self.props['State'].value == ModemState.REGISTERED),
         }
 
         return [cell_info]
@@ -1331,16 +1335,16 @@ class MMModemInterface(ServiceInterface):
     @method()
     def SetProtocol(self, protocol: 'u'):
         # This is not a standard Modem Manager method. we use this method to manage context protocol (ip/dual)
-        # protocol: 1 -> ip, 2 -> dual. if none specified in the configuration file, default to 1
+        # if none specified in the configuration file, default to ContextProtocol.IP
         ofono2mm_print(f"Setting protocol to {protocol}", self.verbose)
 
-        if protocol == 1:
+        if protocol == ContextProtocol.IP:
             protocol_str = "ip"
-        elif protocol == 2:
+        elif protocol == ContextProtocol.DUAL:
             protocol_str = "dual"
         else:
             protocol_str = "ip"
-            ofono2mm_print(f"Protocol value {protocol} is not valid. It must be in range (1-2). Defaulting to 1", self.verbose)
+            ofono2mm_print(f"Protocol value {protocol} is not valid. It must be in range (1-2). Defaulting to ip", self.verbose)
 
         save_setting('protocol', protocol_str)
 
@@ -1561,12 +1565,12 @@ class MMModemInterface(ServiceInterface):
     def Protocol(self) -> 'u':
         protocol_str = read_setting("protocol", "ip").strip()
         if protocol_str == "ip":
-            protocol = 1
+            protocol = ContextProtocol.IP
         elif protocol_str == "dual":
-            protocol = 2
+            protocol = ContextProtocol.DUAL
         else:
             ofono2mm_print("Protocol string is not dual or ip. Falling back to ip", self.verbose)
-            protocol = 1
+            protocol = ContextProtocol.IP
         return protocol
 
     async def ofono_changed(self, name, varval):

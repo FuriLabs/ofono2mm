@@ -7,6 +7,7 @@ from dbus_fast.service import ServiceInterface, method
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import ModemAccessTechnology, Modem3gppRegistrationState, ModemState
 
 from dbus import SystemBus, Interface
 from dbus.mainloop.glib import DBusGMainLoop
@@ -21,11 +22,11 @@ class MMModemSimpleInterface(ServiceInterface):
         self.ofono_interface_props = ofono_interface_props
         self.verbose = verbose
         self.props = {
-             'state': Variant('u', 7), # on runtime enabled MM_MODEM_STATE_ENABLED
+             'state': Variant('u', ModemState.ENABLED),
              'signal-quality': Variant('(ub)', [0, True]),
              'current-bands': Variant('au', []),
-             'access-technologies': Variant('u', 0), # on runtime unknown MM_MODEM_ACCESS_TECHNOLOGY_UNKNOWN
-             'm3gpp-registration-state': Variant('u', 0), # on runtime idle MM_MODEM_3GPP_REGISTRATION_STATE_IDLE
+             'access-technologies': Variant('u', ModemAccessTechnology.UNKNOWN),
+             'm3gpp-registration-state': Variant('u', Modem3gppRegistrationState.IDLE),
              'm3gpp-operator-code': Variant('s', ''),
              'm3gpp-operator-name': Variant('s', ''),
              'cdma-cdma1x-registration-state': Variant('u', 0),
@@ -71,62 +72,62 @@ class MMModemSimpleInterface(ServiceInterface):
 
             if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 if self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'registered' or self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'roaming':
-                    self.props['state'] = Variant('u', 9) # registered MM_MODEM_STATE_REGISTERED
+                    self.props['state'] = Variant('u', ModemState.REGISTERED)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == 'searching':
-                    self.props['state'] = Variant('u', 8) # searching MM_MODEM_STATE_SEARCHING
+                    self.props['state'] = Variant('u', ModemState.SEARCHING)
                 else:
-                    self.props['state'] = Variant('u', 7) # enabled MM_MODEM_STATE_ENABLED
+                    self.props['state'] = Variant('u', ModemState.ENABLED)
 
             if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 if self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "unregistered":
-                    self.props['m3gpp-registration-state'] = Variant('u', 0) # idle MM_MODEM_3GPP_REGISTRATION_STATE_IDLE
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.IDLE)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "registered":
-                    self.props['m3gpp-registration-state'] = Variant('u', 1) # home MM_MODEM_3GPP_REGISTRATION_STATE_HOME
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.HOME)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "searching":
-                    self.props['m3gpp-registration-state'] = Variant('u', 2) # searching MM_MODEM_3GPP_REGISTRATION_STATE_SEARCHING
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.SEARCHING)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "denied":
-                    self.props['m3gpp-registration-state'] = Variant('u', 3) # denied MM_MODEM_3GPP_REGISTRATION_STATE_DENIED
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.DENIED)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "unknown":
-                    self.props['m3gpp-registration-state'] = Variant('u', 4) # unknown MM_MODEM_3GPP_REGISTRATION_STATE_UNKNOWN
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.UNKNOWN)
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value == "roaming":
-                    self.props['m3gpp-registration-state'] = Variant('u', 5) # roaming MM_MODEM_3GPP_REGISTRATION_STATE_ROAMING
+                    self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.ROAMING)
             else:
-                self.props['m3gpp-registration-state'] = Variant('u', 4) # unknown MM_MODEM_3GPP_REGISTRATION_STATE_UNKNOWN
+                self.props['m3gpp-registration-state'] = Variant('u', Modem3gppRegistrationState.UNKNOWN)
         else:
             self.props['m3gpp-operator-name'] = Variant('s', '')
             self.props['m3gpp-operator-code'] = Variant('s', '')
             self.props['signal-quality'] = Variant('(ub)', [0, True])
-            self.props['state'] = Variant('u', 7) # enabled MM_MODEM_STATE_ENABLED
+            self.props['state'] = Variant('u', ModemState.ENABLED)
 
-        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['state'].value >= 7:
+        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['state'].value >= ModemState.ENABLED:
             if "Technology" in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
-                current_tech = 0
+                current_tech = ModemAccessTechnology.UNKNOWN
                 if self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "nr":
-                    current_tech |= 1 << 15 # network is 5g MM_MODEM_ACCESS_TECHNOLOGY_5GNR
+                    current_tech |= ModemAccessTechnology.NR5G
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "lte":
-                    current_tech |= 1 << 14 # network is lte MM_MODEM_ACCESS_TECHNOLOGY_LTE
+                    current_tech |= ModemAccessTechnology.LTE
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hspap":
-                    current_tech |= 1 << 9 # network is hspa plus MM_MODEM_ACCESS_TECHNOLOGY_HSPA_PLUS
+                    current_tech |= ModemAccessTechnology.HSPA_PLUS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hspa":
-                    current_tech |= 1 << 8 # network is hspa MM_MODEM_ACCESS_TECHNOLOGY_HSPA
+                    current_tech |= ModemAccessTechnology.HSPA
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hsupa":
-                    current_tech |= 1 << 7 # network is hsupa MM_MODEM_ACCESS_TECHNOLOGY_HSUPA
+                    current_tech |= ModemAccessTechnology.HSUPA
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "hsdpa":
-                    current_tech |= 1 << 6 # network is hsdpa MM_MODEM_ACCESS_TECHNOLOGY_HSDPA
+                    current_tech |= ModemAccessTechnology.HSDPA
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "umts":
-                    current_tech |= 1 << 5 # network is umts MM_MODEM_ACCESS_TECHNOLOGY_UMTS
+                    current_tech |= ModemAccessTechnology.UMTS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "edge":
-                    current_tech |= 1 << 4 # network is edge MM_MODEM_ACCESS_TECHNOLOGY_EDGE
+                    current_tech |= ModemAccessTechnology.EDGE
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "gprs":
-                    current_tech |= 1 << 3 # network is gprs MM_MODEM_ACCESS_TECHNOLOGY_GPRS
+                    current_tech |= ModemAccessTechnology.GPRS
                 elif self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value == "gsm":
-                    current_tech |= 1 << 1 # network is gsm MM_MODEM_ACCESS_TECHNOLOGY_GSM
+                    current_tech |= ModemAccessTechnology.GSM
 
                 self.props['access-technologies'] = Variant('u', current_tech)
             else:
-                self.props['access-technologies'] = Variant('u', 0) # network is unknown MM_MODEM_ACCESS_TECHNOLOGY_UNKNOWN
+                self.props['access-technologies'] = Variant('u', ModemAccessTechnology.UNKNOWN)
         else:
-            self.props['access-technologies'] = Variant('u', 0) # network is unknown MM_MODEM_ACCESS_TECHNOLOGY_UNKNOWN
+            self.props['access-technologies'] = Variant('u', ModemAccessTechnology.UNKNOWN)
 
         supported_bands = []
         gsm_bands = [1, 2, 3, 4, 14, 15, 16, 17, 18, 19, 20]

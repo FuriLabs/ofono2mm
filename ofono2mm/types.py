@@ -1,3 +1,371 @@
+"""Named constants for the ModemManager D-Bus API values used by ofono2mm.
+
+These are plain int class attributes rather than enum.IntEnum/IntFlag because
+dbus_fast's Variant() rejects int subclasses, so they can be passed straight
+into Variant(), signals and property getters.
+Flag-style groups can be combined with ``|``.
+"""
+
+
+class ModemState:
+    """MMModemState: overall modem state."""
+
+    FAILED = -1
+    UNKNOWN = 0
+    INITIALIZING = 1
+    LOCKED = 2
+    DISABLED = 3
+    DISABLING = 4
+    ENABLING = 5
+    ENABLED = 6
+    SEARCHING = 7
+    REGISTERED = 8
+    DISCONNECTING = 9
+    CONNECTING = 10
+    CONNECTED = 11
+
+
+class ModemStateFailedReason:
+    """MMModemStateFailedReason: why the modem is in the FAILED state."""
+
+    NONE = 0
+    UNKNOWN = 1
+    SIM_MISSING = 2
+    SIM_ERROR = 3
+    UNKNOWN_CAPABILITIES = 4
+    ESIM_WITHOUT_PROFILES = 5
+
+
+class ModemStateChangeReason:
+    """MMModemStateChangeReason: reason passed with the StateChanged signal."""
+
+    UNKNOWN = 0
+    USER_REQUESTED = 1
+    SUSPEND = 2
+    FAILURE = 3
+
+
+class ModemPowerState:
+    """MMModemPowerState: radio power state."""
+
+    UNKNOWN = 0
+    OFF = 1
+    LOW = 2
+    ON = 3
+
+
+class ModemLock:
+    """MMModemLock: the lock currently preventing the modem from being used."""
+
+    UNKNOWN = 0
+    NONE = 1
+    SIM_PIN = 2
+    SIM_PIN2 = 3
+    SIM_PUK = 4
+    SIM_PUK2 = 5
+    PH_SP_PIN = 6
+    PH_SP_PUK = 7
+    PH_NET_PIN = 8
+    PH_NET_PUK = 9
+    PH_SIM_PIN = 10
+    PH_CORP_PIN = 11
+    PH_CORP_PUK = 12
+    PH_FSIM_PIN = 13
+    PH_FSIM_PUK = 14
+    PH_NETSUB_PIN = 15
+    PH_NETSUB_PUK = 16
+
+
+class ModemCapability:
+    """MMModemCapability: radio technology families the modem supports."""
+
+    NONE = 0
+    POTS = 1 << 0
+    CDMA_EVDO = 1 << 1
+    GSM_UMTS = 1 << 2
+    LTE = 1 << 3
+    IRIDIUM = 1 << 5
+    NR5G = 1 << 6
+    TDS = 1 << 7
+
+
+class ModemMode:
+    """MMModemMode: allowed/preferred radio generations."""
+
+    NONE = 0
+    CS = 1 << 0
+    MODE_2G = 1 << 1
+    MODE_3G = 1 << 2
+    MODE_4G = 1 << 3
+    MODE_5G = 1 << 4
+
+
+class ModemAccessTechnology:
+    """MMModemAccessTechnology: access technology currently in use."""
+
+    UNKNOWN = 0
+    POTS = 1 << 0
+    GSM = 1 << 1
+    GSM_COMPACT = 1 << 2
+    GPRS = 1 << 3
+    EDGE = 1 << 4
+    UMTS = 1 << 5
+    HSDPA = 1 << 6
+    HSUPA = 1 << 7
+    HSPA = 1 << 8
+    HSPA_PLUS = 1 << 9
+    CDMA_1XRTT = 1 << 10
+    EVDO0 = 1 << 11
+    EVDOA = 1 << 12
+    EVDOB = 1 << 13
+    LTE = 1 << 14
+    NR5G = 1 << 15
+    LTE_CAT_M = 1 << 16
+    LTE_NB_IOT = 1 << 17
+
+
+class CellType:
+    """MMCellType: cell type reported by GetCellInfo."""
+
+    UNKNOWN = 0
+    CDMA = 1
+    GSM = 2
+    UMTS = 3
+    TDSCDMA = 4
+    LTE = 5
+    NR5G = 6
+
+
+class ModemPortType:
+    """MMModemPortType: type of a port listed in the Ports property."""
+
+    UNKNOWN = 1
+    NET = 2
+    AT = 3
+    QCDM = 4
+    GPS = 5
+    QMI = 6
+    MBIM = 7
+    AUDIO = 8
+    IGNORED = 9
+    XMMRPC = 10
+
+
+class Modem3gppRegistrationState:
+    """MMModem3gppRegistrationState: 3GPP network registration state."""
+
+    IDLE = 0
+    HOME = 1
+    SEARCHING = 2
+    DENIED = 3
+    UNKNOWN = 4
+    ROAMING = 5
+    HOME_SMS_ONLY = 6
+    ROAMING_SMS_ONLY = 7
+    EMERGENCY_ONLY = 8
+    HOME_CSFB_NOT_PREFERRED = 9
+    ROAMING_CSFB_NOT_PREFERRED = 10
+    ATTACHED_RLOS = 11
+
+
+class Modem3gppPacketServiceState:
+    """MMModem3gppPacketServiceState: packet domain attach state."""
+
+    UNKNOWN = 0
+    DETACHED = 1
+    ATTACHED = 2
+
+
+class Modem3gppFacility:
+    """MMModem3gppFacility: facilities with an enabled lock."""
+
+    NONE = 0
+    SIM = 1 << 0
+    FIXED_DIALING = 1 << 1
+    PH_SIM = 1 << 2
+    PH_FSIM = 1 << 3
+    NET_PERS = 1 << 4
+    NET_SUB_PERS = 1 << 5
+    PROVIDER_PERS = 1 << 6
+    CORP_PERS = 1 << 7
+
+
+class Modem3gppNetworkAvailability:
+    """MMModem3gppNetworkAvailability: operator status in Scan results."""
+
+    UNKNOWN = 0
+    AVAILABLE = 1
+    CURRENT = 2
+    FORBIDDEN = 3
+
+
+class Modem3gppUssdSessionState:
+    """MMModem3gppUssdSessionState: USSD session state."""
+
+    UNKNOWN = 0
+    IDLE = 1
+    ACTIVE = 2
+    USER_RESPONSE = 3
+
+
+class CallState:
+    """MMCallState: state of a voice call."""
+
+    UNKNOWN = 0
+    DIALING = 1
+    RINGING_OUT = 2
+    RINGING_IN = 3
+    ACTIVE = 4
+    HELD = 5
+    WAITING = 6
+    TERMINATED = 7
+
+
+class CallStateReason:
+    """MMCallStateReason: why a call changed state."""
+
+    UNKNOWN = 0
+    OUTGOING_STARTED = 1
+    INCOMING_NEW = 2
+    ACCEPTED = 3
+    TERMINATED = 4
+    REFUSED_OR_BUSY = 5
+    ERROR = 6
+    AUDIO_SETUP_FAILED = 7
+    TRANSFERRED = 8
+    DEFLECTED = 9
+
+
+class CallDirection:
+    """MMCallDirection: direction of a voice call."""
+
+    UNKNOWN = 0
+    INCOMING = 1
+    OUTGOING = 2
+
+
+class BearerIpMethod:
+    """MMBearerIpMethod: how IP configuration is obtained for a bearer."""
+
+    UNKNOWN = 0
+    PPP = 1
+    STATIC = 2
+    DHCP = 3
+
+
+class BearerIpFamily:
+    """MMBearerIpFamily: IP families a bearer may use."""
+
+    NONE = 0
+    IPV4 = 1 << 0
+    IPV6 = 1 << 1
+    IPV4V6 = 1 << 2
+    NON_IP = 1 << 3
+
+
+class BearerAllowedAuth:
+    """MMBearerAllowedAuth: authentication methods allowed for a bearer."""
+
+    UNKNOWN = 0
+    NONE = 1 << 0
+    PAP = 1 << 1
+    CHAP = 1 << 2
+    MSCHAP = 1 << 3
+    MSCHAPV2 = 1 << 4
+    EAP = 1 << 5
+
+
+class BearerApnType:
+    """MMBearerApnType: purposes an APN is used for."""
+
+    NONE = 0
+    INITIAL = 1 << 0
+    DEFAULT = 1 << 1
+    IMS = 1 << 2
+    MMS = 1 << 3
+    MANAGEMENT = 1 << 4
+    VOICE = 1 << 5
+    EMERGENCY = 1 << 6
+    PRIVATE = 1 << 7
+    PURCHASE = 1 << 8
+    VIDEO_SHARE = 1 << 9
+    LOCAL = 1 << 10
+    APP = 1 << 11
+    XCAP = 1 << 12
+    TETHERING = 1 << 13
+
+
+class BearerRoamingAllowance:
+    """MMBearerRoamingAllowance: networks a bearer may connect through."""
+
+    NONE = 0
+    HOME = 1 << 0
+    PARTNER = 1 << 1
+    NON_PARTNER = 1 << 2
+
+
+class BearerAccessTypePreference:
+    """MMBearerAccessTypePreference: 3GPP vs non-3GPP (e.g. WLAN) access preference."""
+
+    NONE = 0
+    THREEGPP_ONLY = 1
+    THREEGPP_PREFERRED = 2
+    NON_THREEGPP_ONLY = 3
+
+
+class SmsState:
+    """MMSmsState: state of an SMS message."""
+
+    UNKNOWN = 0
+    STORED = 1
+    RECEIVING = 2
+    RECEIVED = 3
+    SENDING = 4
+    SENT = 5
+
+
+class SmsPduType:
+    """MMSmsPduType: PDU type of an SMS message."""
+
+    UNKNOWN = 0
+    DELIVER = 1
+    SUBMIT = 2
+    STATUS_REPORT = 3
+    CDMA_DELIVER = 32
+    CDMA_SUBMIT = 33
+    CDMA_CANCELLATION = 34
+    CDMA_DELIVERY_ACKNOWLEDGEMENT = 35
+    CDMA_USER_ACKNOWLEDGEMENT = 36
+    CDMA_READ_ACKNOWLEDGEMENT = 37
+
+
+class SmsStorage:
+    """MMSmsStorage: where an SMS message is stored."""
+
+    UNKNOWN = 0
+    SM = 1
+    ME = 2
+    MT = 3
+    SR = 4
+    BM = 5
+    TA = 6
+
+
+class CbmState:
+    """MMCbmState: state of a cell broadcast message."""
+
+    UNKNOWN = 0
+    RECEIVING = 1
+    RECEIVED = 2
+
+
+class ContextProtocol:
+    """ofono2mm-specific value for the SetProtocol method and Protocol property."""
+
+    IP = 1
+    DUAL = 2
+
+
 MM_MODEM_BAND_UNKNOWN = 0
 # GSM/UMTS bands
 MM_MODEM_BAND_EGSM    = 1

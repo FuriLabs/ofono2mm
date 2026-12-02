@@ -3,6 +3,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import CbmState
 
 class MMCbmInterface(ServiceInterface):
     def __init__(self, verbose=False):
@@ -10,7 +11,7 @@ class MMCbmInterface(ServiceInterface):
         ofono2mm_print("Initializing CBM interface", verbose)
         self.verbose = verbose
         self.props = {
-            "State": Variant('u', 0), # default value unknown MM_CBM_STATE_UNKNOWN
+            "State": Variant('u', CbmState.UNKNOWN),
             "Text": Variant('s', ''),
             "Channel": Variant('u', 0),
             "MessageCode": Variant('u', 0),
