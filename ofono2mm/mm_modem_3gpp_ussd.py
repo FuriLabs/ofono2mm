@@ -5,6 +5,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.mappings import OFONO_USSD_STATE_TO_MM
 from ofono2mm.types import Modem3gppUssdSessionState
 
 class MMModem3gppUssdInterface(ServiceInterface):
@@ -109,13 +110,6 @@ class MMModem3gppUssdInterface(ServiceInterface):
     def property_changed(self, prop, value):
         ofono2mm_print(f"Property changed: {prop}: {value.value}", self.verbose)
         if prop == "State":
-            if value.value == 'idle':
-                state = Modem3gppUssdSessionState.IDLE
-            elif value.value == "active":
-                state = Modem3gppUssdSessionState.ACTIVE
-            elif value.value == "user-response":
-                state = Modem3gppUssdSessionState.USER_RESPONSE
-            else:
-                state = Modem3gppUssdSessionState.UNKNOWN
+            state = OFONO_USSD_STATE_TO_MM.get(value.value, Modem3gppUssdSessionState.UNKNOWN)
             self.props['State'] = Variant('u', state)
             self.emit_properties_changed({'State': self.props['State'].value})

@@ -4,6 +4,7 @@ from dbus_fast import Variant, DBusError
 
 from ofono2mm.mm_call import MMCallInterface
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.mappings import OFONO_NEW_CALL_STATE_TO_MM
 from ofono2mm.types import CallState, CallStateReason, CallDirection
 
 call_i = 1
@@ -73,67 +74,35 @@ class MMModemVoiceInterface(ServiceInterface):
         line_identification = props.get('LineIdentification', Variant('s', '')).value
         multiparty = props.get('Multiparty', Variant('b', False))
 
+        if state not in OFONO_NEW_CALL_STATE_TO_MM:
+            return
+
+        call_state, reason, direction = OFONO_NEW_CALL_STATE_TO_MM[state]
+        number = self.clean_phone_number(line_identification) if state == 'alerting' else line_identification
+
         object_path = f'/org/freedesktop/ModemManager1/Call/{call_i}'
-        if state == 'incoming':
-            mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
-            mm_call_interface.props.update({
-                'State': Variant('i', CallState.RINGING_IN),
-                'StateReason': Variant('i', CallStateReason.INCOMING_NEW),
-                'Direction': Variant('i', CallDirection.INCOMING),
-                'Number': Variant('s', line_identification),
-                'Multiparty': multiparty,
-            })
+        mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
+        call_props = {
+            'State': Variant('i', call_state),
+            'StateReason': Variant('i', reason),
+            'Direction': Variant('i', direction),
+            'Number': Variant('s', number),
+        }
+        # Dialing calls have never copied oFono's Multiparty flag
+        if state != 'dialing':
+            call_props['Multiparty'] = multiparty
+        mm_call_interface.props.update(call_props)
 
-            mm_call_interface.voicecall = path
-            mm_call_interface.init_call()
+        mm_call_interface.voicecall = path
+        mm_call_interface.init_call()
 
-            self.bus.export(object_path, mm_call_interface)
-            self.calls[object_path] = mm_call_interface
-            self.props['Calls'].value.append(object_path)
-            self.call_path_map[path] = object_path
-            self.emit_properties_changed({'Calls': self.props['Calls'].value})
-            self.CallAdded(object_path)
-            call_i += 1
-        elif state == 'dialing':
-            mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
-            mm_call_interface.props.update({
-                'State': Variant('i', CallState.RINGING_OUT),
-                'StateReason': Variant('i', CallStateReason.UNKNOWN),
-                'Direction': Variant('i', CallDirection.OUTGOING),
-                'Number': Variant('s', line_identification),
-            })
-
-            mm_call_interface.voicecall = path
-            mm_call_interface.init_call()
-
-            self.bus.export(object_path, mm_call_interface)
-            self.calls[object_path] = mm_call_interface
-            self.props['Calls'].value.append(object_path)
-            self.call_path_map[path] = object_path
-            self.emit_properties_changed({'Calls': self.props['Calls'].value})
-            self.CallAdded(object_path)
-            call_i += 1
-        elif state == 'alerting':
-            cleaned_number = self.clean_phone_number(line_identification)
-            mm_call_interface = MMCallInterface(self.ofono_client, self.ofono_interfaces, self.verbose)
-            mm_call_interface.props.update({
-                'State': Variant('i', CallState.RINGING_OUT),
-                'StateReason': Variant('i', CallStateReason.OUTGOING_STARTED),
-                'Direction': Variant('i', CallDirection.OUTGOING),
-                'Number': Variant('s', cleaned_number),
-                'Multiparty': multiparty,
-            })
-
-            mm_call_interface.voicecall = path
-            mm_call_interface.init_call()
-
-            self.bus.export(object_path, mm_call_interface)
-            self.calls[object_path] = mm_call_interface
-            self.props['Calls'].value.append(object_path)
-            self.call_path_map[path] = object_path
-            self.emit_properties_changed({'Calls': self.props['Calls'].value})
-            self.CallAdded(object_path)
-            call_i += 1
+        self.bus.export(object_path, mm_call_interface)
+        self.calls[object_path] = mm_call_interface
+        self.props['Calls'].value.append(object_path)
+        self.call_path_map[path] = object_path
+        self.emit_properties_changed({'Calls': self.props['Calls'].value})
+        self.CallAdded(object_path)
+        call_i += 1
 
     def remove_call(self, path):
         ofono2mm_print(f"Remove call with object path {path}", self.verbose)

@@ -8,6 +8,7 @@ from dbus_fast import Variant
 
 from ofono2mm.utils import async_retryable, save_setting, read_setting, netmask_to_prefix
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.mappings import OFONO_AUTH_METHOD_TO_MM, OFONO_IP_METHOD_TO_MM
 from ofono2mm.types import BearerAccessTypePreference, BearerAllowedAuth, BearerApnType, BearerIpFamily, BearerIpMethod, BearerRoamingAllowance, ModemPortType, BearerProfileSource, BearerType, ProfileId
 
 # oFono only replies to Active=True once the data call has actually been set up or has
@@ -147,14 +148,8 @@ class MMBearerInterface(ServiceInterface):
             new_properties['user'] = Variant('s', chosen_username)
             new_properties['password'] = Variant('s', chosen_password)
 
-            if chosen_auth_method == 'none':
-                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.NONE)
-            elif chosen_auth_method == 'pap':
-                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.PAP)
-            elif chosen_auth_method == 'chap':
-                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.CHAP)
-            else:
-                new_properties['allowed-auth'] = Variant('u', BearerAllowedAuth.UNKNOWN)
+            allowed_auth = OFONO_AUTH_METHOD_TO_MM.get(chosen_auth_method, BearerAllowedAuth.UNKNOWN)
+            new_properties['allowed-auth'] = Variant('u', allowed_auth)
 
             ofono_interface = self.ofono_client["ofono_modem"][self.modem_name]['org.ofono.ConnectionManager']
 
@@ -337,10 +332,7 @@ class MMBearerInterface(ServiceInterface):
             new_ip4 = {'method': Variant('u', BearerIpMethod.DHCP)}
 
             if 'Method' in value.value:
-                if value.value['Method'].value == 'static':
-                    new_ip4['method'] = Variant('u', BearerIpMethod.STATIC)
-                if value.value['Method'].value == 'dhcp':
-                    new_ip4['method'] = Variant('u', BearerIpMethod.DHCP)
+                new_ip4['method'] = Variant('u', OFONO_IP_METHOD_TO_MM.get(value.value['Method'].value, BearerIpMethod.DHCP))
 
             if 'Address' in value.value and value.value['Address'].value:
                 new_ip4['address'] = value.value['Address']
@@ -363,10 +355,7 @@ class MMBearerInterface(ServiceInterface):
             new_ip6 = {'method': Variant('u', BearerIpMethod.DHCP)}
 
             if 'Method' in value.value:
-                if value.value['Method'].value == 'static':
-                    new_ip6['method'] = Variant('u', BearerIpMethod.STATIC)
-                if value.value['Method'].value == 'dhcp':
-                    new_ip6['method'] = Variant('u', BearerIpMethod.DHCP)
+                new_ip6['method'] = Variant('u', OFONO_IP_METHOD_TO_MM.get(value.value['Method'].value, BearerIpMethod.DHCP))
             elif 'Address' in value.value and value.value['Address'].value:
                 new_ip6['method'] = Variant('u', BearerIpMethod.STATIC)
 
