@@ -4,7 +4,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.types import SmsState, SmsPduType, SmsStorage
+from ofono2mm.types import SmsState, SmsPduType, SmsStorage, SmsValidityType, SmsDeliveryState, SmsCdmaTeleserviceId, SmsCdmaServiceCategory, SmsClass
 
 class MMSmsInterface(ServiceInterface):
     def __init__(self, verbose=False):
@@ -17,15 +17,15 @@ class MMSmsInterface(ServiceInterface):
             "Number": Variant('s', ''),
             "Text": Variant('s', ''),
             "SMSC": Variant('s', ''),
-            "Validity": Variant('(uv)', [0, Variant('u', 0)]), # hardcoded value unknown MM_SMS_VALIDITY_TYPE_UNKNOWN
-            "Class": Variant('i', -1), # -1 for 3GPP2/CDMA
-            "TeleserviceId": Variant('u', 0), # hardcoded value MM_SMS_CDMA_SERVICE_CATEGORY_UNKNOWN
-            "ServiceCategory": Variant('u', 0), # hardcoded value MM_SMS_CDMA_SERVICE_CATEGORY_UNKNOWN
+            "Validity": Variant('(uv)', [SmsValidityType.UNKNOWN, Variant('u', 0)]),
+            "Class": Variant('i', SmsClass.UNKNOWN),
+            "TeleserviceId": Variant('u', SmsCdmaTeleserviceId.UNKNOWN),
+            "ServiceCategory": Variant('u', SmsCdmaServiceCategory.UNKNOWN),
             "DeliveryReportRequest": Variant('b', False),
             "MessageReference": Variant('u', 0),
             "Timestamp": Variant('s', ''),
             "DischargeTimestamp": Variant('s', ''),
-            "DeliveryState": Variant('u', 0), # hardcoded value received MM_SMS_DELIVERY_STATE_COMPLETED_RECEIVED
+            "DeliveryState": Variant('u', SmsDeliveryState.COMPLETED_RECEIVED),
             "Storage": Variant('u', SmsStorage.UNKNOWN)
         }
 

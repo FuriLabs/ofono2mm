@@ -6,6 +6,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import SimType, SimEsimStatus, SimRemovability, ModemAccessTechnology
 
 class MMSimInterface(ServiceInterface):
     def __init__(self, modem_name, ofono_interfaces, ofono_interface_props, verbose=False):
@@ -26,9 +27,9 @@ class MMSimInterface(ServiceInterface):
             'PreferredNetworks': Variant('a(su)', []),
             'Gid1': Variant('ay', bytes()),
             'Gid2': Variant('ay', bytes()),
-            'SimType': Variant('u', 1), # hardcoded value physical MM_SIM_TYPE_PHYSICAL
-            'EsimStatus': Variant('u', 0), # hardcoded value unknown MM_SIM_ESIM_STATUS_UNKNOWN
-            'Removability': Variant('u', 1) # hardcoded value MM_SIM_REMOVABILITY_REMOVABLE
+            'SimType': Variant('u', SimType.PHYSICAL),
+            'EsimStatus': Variant('u', SimEsimStatus.UNKNOWN),
+            'Removability': Variant('u', SimRemovability.REMOVABLE)
         }
 
     def set_props(self):
@@ -66,7 +67,9 @@ class MMSimInterface(ServiceInterface):
                 MNC = sim_props['MobileNetworkCode'].value
 
             self.props['OperatorIdentifier'] = Variant('s', f"{MCC}{MNC}" if MCC and MNC else "")
-            self.props['PreferredNetworks'] = Variant('a(su)', [[f"{MCC}{MNC}", 19]] if MCC and MNC else [])
+            # TODO: POTS | GSM | EDGE is a hardcoded placeholder. Fetch the access technologies
+            # dynamically instead (e.g. from org.ofono.RadioSettings AvailableTechnologies).
+            self.props['PreferredNetworks'] = Variant('a(su)', [[f"{MCC}{MNC}", ModemAccessTechnology.POTS | ModemAccessTechnology.GSM | ModemAccessTechnology.EDGE]] if MCC and MNC else [])
         else:
             self.props['Active'] = Variant('b', False)
             self.props['SimIdentifier'] = Variant('s', '')

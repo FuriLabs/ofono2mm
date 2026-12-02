@@ -13,6 +13,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import ModemLocationSource, ModemLocationAssistanceDataType
 
 simple = None
 main_loop = None
@@ -134,7 +135,7 @@ class MMModemLocationInterface(ServiceInterface):
         self.owner_gid = 32011
 
         self.location = {
-            2: Variant('a{sv}', { # 2 is MM_MODEM_LOCATION_SOURCE_GPS_RAW
+            ModemLocationSource.GPS_RAW: Variant('a{sv}', {
                 'utc-time': Variant('s', utc_time),
                 'latitude': Variant('d', 0),
                 'longitude': Variant('d', 0),
@@ -143,9 +144,9 @@ class MMModemLocationInterface(ServiceInterface):
         }
 
         self.props = {
-            'Capabilities': Variant('u', 2), # hardcoded dummy value raw MM_MODEM_LOCATION_SOURCE_GPS_RAW
-            'SupportedAssistanceData': Variant('u', 0), # hardcoded dummy value none MM_MODEM_LOCATION_ASSISTANCE_DATA_TYPE_NONE
-            'Enabled': Variant('u', 2), # hardcoded dummy value raw MM_MODEM_LOCATION_SOURCE_GPS_RAW
+            'Capabilities': Variant('u', ModemLocationSource.GPS_RAW),
+            'SupportedAssistanceData': Variant('u', ModemLocationAssistanceDataType.NONE),
+            'Enabled': Variant('u', ModemLocationSource.GPS_RAW),
             'SignalsLocation': Variant('b', False),
             'SuplServer': Variant('s', ''),
             'AssistanceDataServers': Variant('as', []),
@@ -181,7 +182,7 @@ class MMModemLocationInterface(ServiceInterface):
 
         ofono2mm_print(f"Location is longitude: {longitude}, latitude: {latitude}, altitude: {altitude}", self.verbose)
 
-        location_variant = self.location[2].value
+        location_variant = self.location[ModemLocationSource.GPS_RAW].value
         location_variant['utc-time'] = Variant('s', utc_time)
         location_variant['latitude'] = Variant('d', latitude)
         location_variant['longitude'] = Variant('d', longitude)

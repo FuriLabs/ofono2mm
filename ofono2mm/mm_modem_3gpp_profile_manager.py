@@ -4,7 +4,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.types import BearerAccessTypePreference, BearerIpFamily, BearerApnType, BearerAllowedAuth, BearerRoamingAllowance
+from ofono2mm.types import BearerAccessTypePreference, BearerIpFamily, BearerApnType, BearerAllowedAuth, BearerRoamingAllowance, BearerProfileSource, ProfileId
 
 class MMModem3gppProfileManagerInterface(ServiceInterface):
     def __init__(self, ofono_client, modem_name, verbose=False):
@@ -23,10 +23,10 @@ class MMModem3gppProfileManagerInterface(ServiceInterface):
             "password": Variant('s', ''),
             "roaming-allowance": Variant('u', BearerRoamingAllowance.NONE),
             "access-type-preference": Variant('u', BearerAccessTypePreference.NONE),
-            "profile-id": Variant('i', -1),
+            "profile-id": Variant('i', ProfileId.UNKNOWN),
             "profile-name": Variant('s', ''),
             "profile-enabled": Variant('b', True),
-            "profile-source": Variant('u', 0),
+            "profile-source": Variant('u', BearerProfileSource.UNKNOWN),
         }
 
     @method()
