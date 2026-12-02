@@ -3,6 +3,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import OmaFeature, OmaSessionType, OmaSessionState
 
 class MMModemOmaInterface(ServiceInterface):
     def __init__(self, modem_name, verbose=False):
@@ -11,10 +12,10 @@ class MMModemOmaInterface(ServiceInterface):
         ofono2mm_print("Initializing OMA interface", verbose)
         self.verbose = verbose
         self.props = {
-            'Features': Variant('u', 0),
+            'Features': Variant('u', OmaFeature.NONE),
             'PendingNetworkInitiatedSessions': Variant('a(uu)', []),
-            'SessionType': Variant('u', 0), # hardcoded dummy value unknown MM_OMA_SESSION_TYPE_UNKNOWN
-            'SessionState': Variant('i', 0) # hardcoded dummy value unknown MM_OMA_SESSION_STATE_UNKNOWN
+            'SessionType': Variant('u', OmaSessionType.UNKNOWN),
+            'SessionState': Variant('i', OmaSessionState.UNKNOWN)
         }
 
     @method()

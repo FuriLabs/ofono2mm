@@ -7,7 +7,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.types import BearerAllowedAuth, BearerIpFamily, Modem3gppFacility, Modem3gppNetworkAvailability, Modem3gppPacketServiceState, Modem3gppRegistrationState, ModemAccessTechnology
+from ofono2mm.types import BearerAllowedAuth, BearerIpFamily, Modem3gppFacility, Modem3gppNetworkAvailability, Modem3gppPacketServiceState, Modem3gppRegistrationState, ModemAccessTechnology, Modem3gppDrxCycle, Modem3gppEpsUeModeOperation, Modem3gppMicoMode, Modem3gppSubscriptionState, NetworkError
 
 class MMModem3gppInterface(ServiceInterface):
     def __init__(self, ofono_client, modem_name, ofono_interfaces, ofono_interface_props, verbose=False):
@@ -22,13 +22,13 @@ class MMModem3gppInterface(ServiceInterface):
             'Imei': Variant('s', ''),
             'RegistrationState': Variant('u', Modem3gppRegistrationState.IDLE),
             'NetworkRejection': Variant('a{sv}', {
-                'error': Variant('u', 0) # hardcoded value none MM_NETWORK_ERROR_NONE
+                'error': Variant('u', NetworkError.NONE)
             }),
             'OperatorCode': Variant('s', ''),
             'OperatorName': Variant('s', ''),
             'EnabledFacilityLocks': Variant('u', Modem3gppFacility.NONE),
-            'SubscriptionState': Variant('u', 0), # on runtime unknown MM_MODEM_3GPP_SUBSCRIPTION_STATE_UNKNOWN
-            'EpsUeModeOperation': Variant('u', 4), # on runtime CSPS2 MM_MODEM_3GPP_EPS_UE_MODE_OPERATION_CSPS_2
+            'SubscriptionState': Variant('u', Modem3gppSubscriptionState.UNKNOWN),
+            'EpsUeModeOperation': Variant('u', Modem3gppEpsUeModeOperation.CSPS_2),
             'Pco': Variant('a(ubay)', []),
             'InitialEpsBearer': Variant('o', '/org/freedesktop/ModemManager1/Bearer/0'),
             'InitialEpsBearerSettings': Variant('a{sv}', {
@@ -40,8 +40,8 @@ class MMModem3gppInterface(ServiceInterface):
             }),
             'PacketServiceState': Variant('u', Modem3gppPacketServiceState.UNKNOWN),
             'Nr5gRegistrationSettings': Variant('a{sv}', {
-                'mico-mode': Variant('u', 0), # hardcoded value unknown MM_MODEM_3GPP_MICO_MODE_UNKNOWN
-                'drx-cycle': Variant('u', 0) # hardcoded value unknown MM_MODEM_3GPP_DRX_CYCLE_UNKNOWN
+                'mico-mode': Variant('u', Modem3gppMicoMode.UNKNOWN),
+                'drx-cycle': Variant('u', Modem3gppDrxCycle.UNKNOWN)
             })
         }
 

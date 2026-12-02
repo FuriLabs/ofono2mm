@@ -3,6 +3,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import ModemCdmaActivationState, ModemCdmaRegistrationState
 
 class MMModemCDMAInterface(ServiceInterface):
     def __init__(self, modem_name, verbose=False):
@@ -11,13 +12,13 @@ class MMModemCDMAInterface(ServiceInterface):
         ofono2mm_print("Initializing CDMA interface", verbose)
         self.verbose = verbose
         self.props = {
-            'ActivationState': Variant('u', 0), # hardcoded dummy value unknown MM_MODEM_CDMA_ACTIVATION_STATE_UNKNOWN
+            'ActivationState': Variant('u', ModemCdmaActivationState.UNKNOWN),
             'Meid': Variant('s', ''),
             'Esn': Variant('s', ''),
             'Sid': Variant('u', 0),
             'Nid': Variant('u', 0),
-            'Cdma1xRegistrationState': Variant('u', 0), # hardcoded dummy value MM_MODEM_CDMA_REGISTRATION_STATE_UNKNOWN
-            'EvdoRegistrationState': Variant('u', 0) # hardcoded dummy value MM_MODEM_CDMA_REGISTRATION_STATE_UNKNOWN
+            'Cdma1xRegistrationState': Variant('u', ModemCdmaRegistrationState.UNKNOWN),
+            'EvdoRegistrationState': Variant('u', ModemCdmaRegistrationState.UNKNOWN)
         }
 
     @method()

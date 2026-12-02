@@ -5,6 +5,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant, DBusError
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.types import FirmwareImageType, ModemFirmwareUpdateMethod
 
 class MMModemFirmwareInterface(ServiceInterface):
     def __init__(self, mm_modem, modem_name, verbose=False):
@@ -16,7 +17,7 @@ class MMModemFirmwareInterface(ServiceInterface):
         self.hardware_revision = Variant('s', '')
 
         self.props = {
-            'UpdateSettings': Variant('(ua{sv})', [0, {
+            'UpdateSettings': Variant('(ua{sv})', [ModemFirmwareUpdateMethod.NONE, {
                 'device-ids': Variant('as', ['OFONO-BINDER-PLUGIN']),
                 'version': Variant('s', '')
             }])
@@ -29,7 +30,7 @@ class MMModemFirmwareInterface(ServiceInterface):
 
         self.hardware_revision = self.mm_modem.props.get('HardwareRevision', Variant('s', ''))
 
-        self.props['UpdateSettings'] = Variant('(ua{sv})', [0, {
+        self.props['UpdateSettings'] = Variant('(ua{sv})', [ModemFirmwareUpdateMethod.NONE, {
             'device-ids': Variant('as', ['OFONO-BINDER-PLUGIN']),
             'version': self.hardware_revision
         }])
@@ -54,7 +55,7 @@ class MMModemFirmwareInterface(ServiceInterface):
         selected = self.hardware_revision.value
 
         installed_firmware = {
-            'image-type': Variant('u', 1),
+            'image-type': Variant('u', FirmwareImageType.GENERIC),
             'unique-id': Variant('s', selected)
         }
 

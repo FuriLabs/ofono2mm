@@ -7,7 +7,7 @@ from dbus_fast.service import ServiceInterface, method
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.types import ModemAccessTechnology, Modem3gppRegistrationState, ModemState
+from ofono2mm.types import ModemAccessTechnology, Modem3gppRegistrationState, ModemState, ModemCdmaRegistrationState
 
 from dbus import SystemBus, Interface
 from dbus.mainloop.glib import DBusGMainLoop
@@ -29,8 +29,8 @@ class MMModemSimpleInterface(ServiceInterface):
              'm3gpp-registration-state': Variant('u', Modem3gppRegistrationState.IDLE),
              'm3gpp-operator-code': Variant('s', ''),
              'm3gpp-operator-name': Variant('s', ''),
-             'cdma-cdma1x-registration-state': Variant('u', 0),
-             'cdma-evdo-registration-state': Variant('u', 0),
+             'cdma-cdma1x-registration-state': Variant('u', ModemCdmaRegistrationState.UNKNOWN),
+             'cdma-evdo-registration-state': Variant('u', ModemCdmaRegistrationState.UNKNOWN),
              'cdma-sid': Variant('u', 0),
              'cdma-nid': Variant('u', 0)
         }

@@ -8,7 +8,7 @@ from dbus_fast import Variant
 
 from ofono2mm.utils import async_retryable, save_setting, read_setting, netmask_to_prefix
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.types import BearerAccessTypePreference, BearerAllowedAuth, BearerApnType, BearerIpFamily, BearerIpMethod, BearerRoamingAllowance, ModemPortType
+from ofono2mm.types import BearerAccessTypePreference, BearerAllowedAuth, BearerApnType, BearerIpFamily, BearerIpMethod, BearerRoamingAllowance, ModemPortType, BearerProfileSource, BearerType, ProfileId
 
 # oFono only replies to Active=True once the data call has actually been set up or has
 # failed. On a modem where setup routinely takes longer than the previous 5s limit, a
@@ -48,7 +48,7 @@ class MMBearerInterface(ServiceInterface):
             }),
             "ReloadStatsSupported": Variant('b', False),
             "IpTimeout": Variant('u', 0),
-            "BearerType": Variant('u', 1),
+            "BearerType": Variant('u', BearerType.DEFAULT),
             "Properties": Variant('a{sv}', {
                 "apn": Variant('s', ''),
                 "ip-type": Variant('u', BearerIpFamily.IPV4V6),
@@ -58,10 +58,10 @@ class MMBearerInterface(ServiceInterface):
                 "password": Variant('s', ''),
                 "access-type-preference": Variant('u', BearerAccessTypePreference.NONE),
                 "roaming-allowance": Variant('u', BearerRoamingAllowance.NONE),
-                "profile-id": Variant('i', -1),
+                "profile-id": Variant('i', ProfileId.UNKNOWN),
                 "profile-name": Variant('s', ''),
                 "profile-enabled": Variant('b', True),
-                "profile-source": Variant('u', 0), # hardcoded value unknown MM_BEARER_PROFILE_SOURCE_UNKNOWN
+                "profile-source": Variant('u', BearerProfileSource.UNKNOWN),
             })
         }
 

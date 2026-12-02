@@ -208,6 +208,60 @@ class Modem3gppUssdSessionState:
     USER_RESPONSE = 3
 
 
+class Modem3gppSubscriptionState:
+    """MMModem3gppSubscriptionState: provisioning status of the subscription."""
+
+    UNKNOWN = 0
+    UNPROVISIONED = 1
+    PROVISIONED = 2
+    OUT_OF_DATA = 3
+
+
+class Modem3gppEpsUeModeOperation:
+    """MMModem3gppEpsUeModeOperation: UE mode of operation for EPS."""
+
+    UNKNOWN = 0
+    PS_1 = 1
+    PS_2 = 2
+    CSPS_1 = 3
+    CSPS_2 = 4
+
+
+class Modem3gppMicoMode:
+    """MMModem3gppMicoMode: 5G Mobile Initiated Connection Only mode."""
+
+    UNKNOWN = 0
+    UNSUPPORTED = 1
+    DISABLED = 2
+    ENABLED = 3
+
+
+class Modem3gppDrxCycle:
+    """MMModem3gppDrxCycle: 5G discontinuous reception cycle length."""
+
+    UNKNOWN = 0
+    UNSUPPORTED = 1
+    CYCLE_32 = 2
+    CYCLE_64 = 3
+    CYCLE_128 = 4
+    CYCLE_256 = 5
+
+
+class NetworkError:
+    """MMNetworkError: 3GPP network rejection cause.
+
+    Partial values ofono2mm uses; see ModemManager-enums.h for the full list.
+    """
+
+    NONE = 0
+
+
+class ProfileId:
+    """Special 3GPP connection profile IDs (MM_3GPP_PROFILE_ID_*)."""
+
+    UNKNOWN = -1
+
+
 class CallState:
     """MMCallState: state of a voice call."""
 
@@ -313,6 +367,26 @@ class BearerAccessTypePreference:
     NON_THREEGPP_ONLY = 3
 
 
+class BearerType:
+    """MMBearerType: kind of bearer."""
+
+    UNKNOWN = 0
+    DEFAULT = 1
+    DEFAULT_ATTACH = 2
+    DEDICATED = 3
+
+
+class BearerProfileSource:
+    """MMBearerProfileSource: who created a connection profile."""
+
+    UNKNOWN = 0
+    ADMIN = 1
+    USER = 2
+    OPERATOR = 3
+    MODEM = 4
+    DEVICE = 5
+
+
 class SmsState:
     """MMSmsState: state of an SMS message."""
 
@@ -351,12 +425,187 @@ class SmsStorage:
     TA = 6
 
 
+class SmsValidityType:
+    """MMSmsValidityType: how the SMS validity period is expressed."""
+
+    UNKNOWN = 0
+    RELATIVE = 1
+    ABSOLUTE = 2
+    ENHANCED = 3
+
+
+class SmsDeliveryState:
+    """MMSmsDeliveryState: delivery state from an SMS status report.
+
+    Partial values ofono2mm uses plus UNKNOWN; see ModemManager-enums.h for
+    the full list of temporary/permanent error codes.
+    """
+
+    COMPLETED_RECEIVED = 0x00
+    COMPLETED_FORWARDED_UNCONFIRMED = 0x01
+    COMPLETED_REPLACED_BY_SC = 0x02
+    UNKNOWN = 0x100
+
+
+class SmsCdmaTeleserviceId:
+    """MMSmsCdmaTeleserviceId: CDMA SMS teleservice."""
+
+    UNKNOWN = 0x0000
+    CMT91 = 0x1000
+    WPT = 0x1001
+    WMT = 0x1002
+    VMN = 0x1003
+    WAP = 0x1004
+    WEMT = 0x1005
+    SCPT = 0x1006
+    CATPT = 0x1007
+
+
+class SmsCdmaServiceCategory:
+    """MMSmsCdmaServiceCategory: CDMA SMS service category.
+
+    Partial values ofono2mm uses; see ModemManager-enums.h for the full list.
+    """
+
+    UNKNOWN = 0x0000
+
+
+class SmsClass:
+    """Special 3GPP SMS message class values (-1..3 in ModemManager)."""
+
+    # Class not available or not used (e.g. 3GPP2/CDMA messages)
+    UNKNOWN = -1
+
+
 class CbmState:
     """MMCbmState: state of a cell broadcast message."""
 
     UNKNOWN = 0
     RECEIVING = 1
     RECEIVED = 2
+
+
+class SimType:
+    """MMSimType: physical SIM or eSIM."""
+
+    UNKNOWN = 0
+    PHYSICAL = 1
+    ESIM = 2
+
+
+class SimEsimStatus:
+    """MMSimEsimStatus: whether an eSIM has profiles installed."""
+
+    UNKNOWN = 0
+    NO_PROFILES = 1
+    WITH_PROFILES = 2
+
+
+class SimRemovability:
+    """MMSimRemovability: whether the SIM can be removed."""
+
+    UNKNOWN = 0
+    REMOVABLE = 1
+    NOT_REMOVABLE = 2
+
+
+class ModemLocationSource:
+    """MMModemLocationSource: location sources (also the Location dict keys)."""
+
+    NONE = 0
+    THREEGPP_LAC_CI = 1 << 0
+    GPS_RAW = 1 << 1
+    GPS_NMEA = 1 << 2
+    CDMA_BS = 1 << 3
+    GPS_UNMANAGED = 1 << 4
+    AGPS_MSA = 1 << 5
+    AGPS_MSB = 1 << 6
+
+
+class ModemLocationAssistanceDataType:
+    """MMModemLocationAssistanceDataType: supported assistance data types."""
+
+    NONE = 0
+    XTRA = 1 << 0
+
+
+class ModemCdmaActivationState:
+    """MMModemCdmaActivationState: CDMA account activation state."""
+
+    UNKNOWN = 0
+    NOT_ACTIVATED = 1
+    ACTIVATING = 2
+    PARTIALLY_ACTIVATED = 3
+    ACTIVATED = 4
+
+
+class ModemCdmaRegistrationState:
+    """MMModemCdmaRegistrationState: CDMA1x / EV-DO registration state."""
+
+    UNKNOWN = 0
+    REGISTERED = 1
+    HOME = 2
+    ROAMING = 3
+
+
+class OmaFeature:
+    """MMOmaFeature: OMA device management features."""
+
+    NONE = 0
+    DEVICE_PROVISIONING = 1 << 0
+    PRL_UPDATE = 1 << 1
+    HANDS_FREE_ACTIVATION = 1 << 2
+
+
+class OmaSessionType:
+    """MMOmaSessionType: type of OMA device management session."""
+
+    UNKNOWN = 0
+    CLIENT_INITIATED_DEVICE_CONFIGURE = 10
+    CLIENT_INITIATED_PRL_UPDATE = 11
+    CLIENT_INITIATED_HANDS_FREE_ACTIVATION = 12
+    NETWORK_INITIATED_DEVICE_CONFIGURE = 20
+    NETWORK_INITIATED_PRL_UPDATE = 21
+    DEVICE_INITIATED_PRL_UPDATE = 30
+    DEVICE_INITIATED_HANDS_FREE_ACTIVATION = 31
+
+
+class OmaSessionState:
+    """MMOmaSessionState: state of an OMA device management session."""
+
+    FAILED = -1
+    UNKNOWN = 0
+    STARTED = 1
+    RETRYING = 2
+    CONNECTING = 3
+    CONNECTED = 4
+    AUTHENTICATED = 5
+    MDN_DOWNLOADED = 10
+    MSID_DOWNLOADED = 11
+    PRL_DOWNLOADED = 12
+    MIP_PROFILE_DOWNLOADED = 13
+    COMPLETED = 20
+
+
+class FirmwareImageType:
+    """MMFirmwareImageType: type of a firmware image."""
+
+    UNKNOWN = 0
+    GENERIC = 1
+    GOBI = 2
+
+
+class ModemFirmwareUpdateMethod:
+    """MMModemFirmwareUpdateMethod: supported firmware update methods."""
+
+    NONE = 0
+    FASTBOOT = 1 << 0
+    QMI_PDC = 1 << 1
+    MBIM_QDU = 1 << 2
+    FIREHOSE = 1 << 3
+    SAHARA = 1 << 4
+    DFOTA = 1 << 5
+    CINTERION_FDL = 1 << 6
 
 
 class ContextProtocol:
