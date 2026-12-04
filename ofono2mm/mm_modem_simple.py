@@ -7,7 +7,7 @@ from dbus_fast.service import ServiceInterface, method
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.mappings import OFONO_REGISTRATION_STATUS_TO_3GPP, OFONO_REGISTRATION_STATUS_TO_MODEM_STATE, OFONO_TECHNOLOGY_TO_ACCESS_TECHNOLOGY
+from ofono2mm.mappings import OFONO_REGISTRATION_STATUS_TO_3GPP, OFONO_TECHNOLOGY_TO_ACCESS_TECHNOLOGY
 from ofono2mm.types import ModemAccessTechnology, Modem3gppRegistrationState, ModemState, ModemCdmaRegistrationState
 
 from dbus import SystemBus, Interface
@@ -38,6 +38,15 @@ class MMModemSimpleInterface(ServiceInterface):
 
     def update_simple_props(self):
         ofono2mm_print("Updating simple properties", self.verbose)
+
+        modem_state = self.mm_modem.props['State'].value
+        if modem_state < 0:
+            # This field is unsigned ("u") but FAILED is -1. ModemManager's libmm
+            # writes the signed MMModemState with g_variant_new_uint32(), so FAILED
+            # goes out as 0xFFFFFFFF, and libmm/mmcli read it back into the enum as
+            # FAILED. Send the same 32 bits to match.
+            modem_state += 2**32
+        self.props['state'] = Variant('u', modem_state)
 
         if 'org.ofono.SimManager' in self.ofono_interface_props and 'Present' in self.ofono_interface_props['org.ofono.SimManager'].props:
             sim_props = self.ofono_interface_props['org.ofono.SimManager']
@@ -73,10 +82,6 @@ class MMModemSimpleInterface(ServiceInterface):
 
             if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 status = self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value
-                self.props['state'] = Variant('u', OFONO_REGISTRATION_STATUS_TO_MODEM_STATE.get(status, ModemState.ENABLED))
-
-            if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
-                status = self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value
                 if status in OFONO_REGISTRATION_STATUS_TO_3GPP:
                     self.props['m3gpp-registration-state'] = Variant('u', OFONO_REGISTRATION_STATUS_TO_3GPP[status])
             else:
@@ -85,7 +90,6 @@ class MMModemSimpleInterface(ServiceInterface):
             self.props['m3gpp-operator-name'] = Variant('s', '')
             self.props['m3gpp-operator-code'] = Variant('s', '')
             self.props['signal-quality'] = Variant('(ub)', [0, True])
-            self.props['state'] = Variant('u', ModemState.ENABLED)
 
         if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['state'].value >= ModemState.ENABLED:
             if "Technology" in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
