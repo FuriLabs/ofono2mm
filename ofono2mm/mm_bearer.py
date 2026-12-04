@@ -31,8 +31,6 @@ class MMBearerInterface(ServiceInterface):
         self.ofono_interfaces = ofono_interfaces
         self.mm_modem = mm_modem
         self.verbose = verbose
-        self.disconnecting = False
-        self.reconnect_task = None
         self.ofono_ctx = None
         self._context_interface = None
         self.active_connect = 0
@@ -229,10 +227,6 @@ class MMBearerInterface(ServiceInterface):
             ofono2mm_print(f"oFono context {self.ofono_ctx} is already active on {self.props['Interface'].value}", self.verbose)
             return
 
-        # Mark this Active bounce as self-initiated so ofono_context_changed doesn't
-        # mistake our own False->True cycle for an unexpected drop and spawn a
-        # competing reconnect_task via network_manager_set_apn(force=True)
-        self.disconnecting = True
         try:
             await asyncio.wait_for(ofono_ctx_interface.call_set_property("Active", Variant('b', False)), timeout=5.0)
             await ofono_ctx_interface.call_set_property("Protocol", Variant('s', protocol))
@@ -245,8 +239,6 @@ class MMBearerInterface(ServiceInterface):
             else:
                 ofono2mm_print(f"Failed to activate context: {e!r}", self.verbose)
             raise
-        finally:
-            self.disconnecting = False
 
     async def doConnect(self):
         ofono2mm_print(f"Connecting the bearer at path {self.own_object_path} with ofono context {self.ofono_ctx}", self.verbose)
@@ -281,8 +273,6 @@ class MMBearerInterface(ServiceInterface):
             if self.active_connect >= 1:
                 self.active_connect -= 1
 
-        # Clear the reconnection task
-        self.reconnect_task = None
         ofono2mm_print(f"Number of active connection requests: {self.active_connect}", self.verbose)
 
     @method()
@@ -290,30 +280,12 @@ class MMBearerInterface(ServiceInterface):
         ofono2mm_print("Called bearer disconnect", self.verbose)
         await self.doDisconnect()
 
-    async def cancel_reconnect_task(self):
-        if self.reconnect_task is not None:
-            self.reconnect_task.cancel()
-            try:
-                await self.reconnect_task
-            except asyncio.CancelledError:
-                # Finally
-                pass
-            finally:
-                self.reconnect_task = None
-
     async def doDisconnect(self):
         ofono2mm_print(f"Disconnecting the bearer at path {self.own_object_path} with ofono context {self.ofono_ctx}", self.verbose)
-        self.disconnecting = True
-
-        # Cancel an eventual reconnection task
-        await self.cancel_reconnect_task()
-
         ofono_ctx_interface = self._context_interface
         if ofono_ctx_interface is None:
-            self.disconnecting = False
             raise Exception("No oFono context set for bearer")
         await ofono_ctx_interface.call_set_property("Active", Variant('b', False))
-        self.disconnecting = False
 
     def ofono_context_changed(self, propname, value):
         ofono2mm_print(f"oFono context changed for prop name {propname} set to value {value}", self.verbose)
@@ -325,14 +297,8 @@ class MMBearerInterface(ServiceInterface):
                 # The name is only ever copied out of a populated Settings, so without
                 # this it survives the deactivation.
                 self.props['Interface'] = Variant('s', '')
-
-            if self.disconnecting and value.value:
-                self.disconnecting = False
-            elif not self.disconnecting and (not value.value) and self.reconnect_task is None and self.props['Connected'].value:
-                # Initiate a reconnection using NetworkManager.
-                # TODO: ideally NM would take care of this itself once it learns that we lost the connection.
-
-                self.reconnect_task = asyncio.create_task(self.mm_modem.mm_modem_simple_interface.network_manager_set_apn(force=True))
+                self.props['Ip4Config'] = Variant('a{sv}', {'method': Variant('u', BearerIpMethod.UNKNOWN)})
+                self.props['Ip6Config'] = Variant('a{sv}', {'method': Variant('u', BearerIpMethod.UNKNOWN)})
 
             self.props['Connected'] = value
         elif propname == "Settings":
@@ -396,6 +362,10 @@ class MMBearerInterface(ServiceInterface):
                 changed_props.update({ prop: self.props[prop].value })
         if changed_props:
             self.emit_properties_changed(changed_props)
+        if propname == 'Active':
+            # NetworkManager detects an unexpected modem CONNECTED -> REGISTERED
+            # transition and applies its own retry/autoconnect policy.
+            self.mm_modem.update_bearer_state()
 
     def ofono_changed(self, _name, _varval):
         asyncio.create_task(self.set_props())
