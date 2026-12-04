@@ -6,6 +6,7 @@ usr/lib/ofono2mm/ofono.xml
 usr/lib/ofono2mm/ofono2mm/__init__.py
 usr/lib/ofono2mm/ofono2mm/dbus_interface_properties.py
 usr/lib/ofono2mm/ofono2mm/logging.py
+usr/lib/ofono2mm/ofono2mm/mappings.py
 usr/lib/ofono2mm/ofono2mm/mm_bearer.py
 usr/lib/ofono2mm/ofono2mm/mm_call.py
 usr/lib/ofono2mm/ofono2mm/mm_cbm.py

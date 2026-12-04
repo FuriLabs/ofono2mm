@@ -3,6 +3,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
+from ofono2mm.mappings import OFONO_CALL_STATE_TO_MM
 from ofono2mm.types import CallState, CallStateReason, CallDirection
 
 class MMCallInterface(ServiceInterface):
@@ -36,31 +37,13 @@ class MMCallInterface(ServiceInterface):
     def property_changed(self, prop, value):
         ofono2mm_print(f"Voice Call {self.voicecall} property {prop} changed to {value}", self.verbose)
 
-        if prop == "State":
-            if value.value == "active":
-                old_state = self.props['State'].value
-                new_state = CallState.ACTIVE
-                reason = CallStateReason.ACCEPTED
-                self.props['State'] = Variant('i', new_state)
-                self.props['StateReason'] = Variant('i', reason)
-                self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
-                self.StateChanged(old_state, new_state, reason)
-            elif value.value == "alerting":
-                old_state = self.props['State'].value
-                new_state = CallState.RINGING_OUT
-                reason = CallStateReason.OUTGOING_STARTED
-                self.props['State'] = Variant('i', new_state)
-                self.props['StateReason'] = Variant('i', reason)
-                self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
-                self.StateChanged(old_state, new_state, reason)
-            elif value.value == "disconnected":
-                old_state = self.props['State'].value
-                new_state = CallState.TERMINATED
-                reason = CallStateReason.TERMINATED
-                self.props['State'] = Variant('i', new_state)
-                self.props['StateReason'] = Variant('i', reason)
-                self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
-                self.StateChanged(old_state, new_state, reason)
+        if prop == "State" and value.value in OFONO_CALL_STATE_TO_MM:
+            old_state = self.props['State'].value
+            new_state, reason = OFONO_CALL_STATE_TO_MM[value.value]
+            self.props['State'] = Variant('i', new_state)
+            self.props['StateReason'] = Variant('i', reason)
+            self.emit_properties_changed({'State': self.props['State'].value, 'StateReason': self.props['StateReason'].value})
+            self.StateChanged(old_state, new_state, reason)
 
     @method()
     def Start(self):
