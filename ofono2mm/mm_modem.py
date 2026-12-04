@@ -926,8 +926,6 @@ class MMModemInterface(ServiceInterface):
         self.props['Model'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Model'].value if 'Model' in self.ofono_interface_props['org.ofono.Modem'].props else 'binder')
 
         self.props['State'] = Variant('i', self._state_with_bearers(self.props['State'].value))
-        if old_state != self.props['State'].value:
-            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
         changed_props = {}
         for prop in self.props:
@@ -936,6 +934,10 @@ class MMModemInterface(ServiceInterface):
 
         if changed_props:
             self.emit_properties_changed(changed_props)
+
+        # publish the property before signaling the change.
+        if old_state != self.props['State'].value:
+            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
     @method()
     async def Enable(self, enable: 'b'):
@@ -964,8 +966,8 @@ class MMModemInterface(ServiceInterface):
         already_enabled = enable and old_state >= ModemState.ENABLED
         if not already_enabled:
             self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
-            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
             self.emit_properties_changed({'State': self.props['State'].value})
+            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
         await self.set_props()
 
