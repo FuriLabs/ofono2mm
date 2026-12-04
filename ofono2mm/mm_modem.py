@@ -936,6 +936,7 @@ class MMModemInterface(ServiceInterface):
             return await self.doCreateBearer(properties)
         except Exception as e:
             ofono2mm_print(f"Failed to create bearer with properties {properties}: {e}", self.verbose)
+            raise DBusError('org.freedesktop.ModemManager1.Error.Core.Failed', f'Failed to create bearer: {e}')
 
     async def doCreateBearer(self, properties):
         global bearer_i
@@ -955,8 +956,7 @@ class MMModemInterface(ServiceInterface):
                     await self.add_ofono_interface('org.ofono.ConnectionManager')
                     await asyncio.sleep(0.5)
                 else:
-                    ofono2mm_print(f"Failed to get contexts: {e}", self.verbose)
-                    return
+                    raise Exception(f"Failed to get contexts: {e}")
 
         ofono2mm_print(f"Creating bearer {bearer_i} with properties: {properties}", self.verbose)
         bearer = MMBearerInterface(self.ofono_client, self.modem_name, self.ofono_interfaces, self, self.verbose)
@@ -1002,6 +1002,12 @@ class MMModemInterface(ServiceInterface):
         except BaseException:
             # BaseException so a cancelled call also drops its subscription.
             bearer.close()
+            if new_context:
+                # Otherwise the half-configured context is reused next time without the APN.
+                try:
+                    await self.ofono_proxy['org.ofono.ConnectionManager'].call_remove_context(ofono_ctx)
+                except Exception as e:
+                    ofono2mm_print(f"Failed to remove context {ofono_ctx}: {e}", self.verbose)
             raise
 
         self.props['Bearers'].value.append(object_path)
