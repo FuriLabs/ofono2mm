@@ -428,6 +428,51 @@ class MMModemInterface(ServiceInterface):
     def get_mm_modem_simple_interface(self):
         return self.mm_modem_simple_interface
 
+    def _registration_state(self):
+        # Enable(false) sets this before taking the modem offline. Losing the
+        # bearer then is a disconnect, not a drop to REGISTERED.
+        if not self.enabled:
+            return ModemState.DISABLED
+
+        if 'org.ofono.NetworkRegistration' not in self.ofono_interface_props:
+            return ModemState.ENABLED
+
+        registration = self.ofono_interface_props['org.ofono.NetworkRegistration']
+        if 'Status' not in registration.props:
+            return ModemState.ENABLED
+
+        return OFONO_REGISTRATION_STATUS_TO_MODEM_STATE.get(registration['Status'].value, ModemState.ENABLED)
+
+    def _has_connected_bearer(self):
+        for bearer in self.bearers.values():
+            if bearer.props['Connected'].value:
+                return True
+        return False
+
+    def _state_with_bearers(self, state):
+        # Keep CONNECTED through registration changes while a bearer is up.
+        # NetworkManager treats leaving CONNECTED as a lost connection.
+        if state not in (ModemState.ENABLED, ModemState.SEARCHING,
+                         ModemState.REGISTERED, ModemState.CONNECTED):
+            return state
+
+        if self._has_connected_bearer():
+            return ModemState.CONNECTED
+
+        # The last bearer dropped: fall back to what the network registration says.
+        if state == ModemState.CONNECTED:
+            return self._registration_state()
+
+        return state
+
+    def update_bearer_state(self):
+        old = self.props['State'].value
+        state = self._state_with_bearers(old)
+        if state != old:
+            self.props['State'] = Variant('i', state)
+            self.emit_properties_changed({'State': state})
+            self.StateChanged(old, state, ModemStateChangeReason.UNKNOWN)
+
     async def check_ofono_contexts(self):
         ofono2mm_print("Checking ofono contexts", self.verbose)
 
@@ -568,6 +613,7 @@ class MMModemInterface(ServiceInterface):
 
         if self.props['Bearers'].value != old_bearer_list:
             self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
         self.ofono_interfaces['org.ofono.ConnectionManager'].on_context_added(self.ofono_context_added)
 
@@ -674,6 +720,7 @@ class MMModemInterface(ServiceInterface):
 
             bearer_i += 1
             self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+            self.update_bearer_state()
 
     async def sim_unlocked(self):
         ofono2mm_print("SIM is now unlocked, exporting all interfaces again", self.verbose)
@@ -883,6 +930,7 @@ class MMModemInterface(ServiceInterface):
         self.props['Manufacturer'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Manufacturer'].value if 'Manufacturer' in self.ofono_interface_props['org.ofono.Modem'].props else 'ofono')
         self.props['Model'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Model'].value if 'Model' in self.ofono_interface_props['org.ofono.Modem'].props else 'binder')
 
+        self.props['State'] = Variant('i', self._state_with_bearers(self.props['State'].value))
         if old_state != self.props['State'].value:
             self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
@@ -917,9 +965,12 @@ class MMModemInterface(ServiceInterface):
                 ofono2mm_print(f"Failed to enable with state {enable}: {e}", self.verbose)
 
         old_state = self.props['State'].value
-        self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
-        self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
-        self.emit_properties_changed({'State': self.props['State'].value})
+        # Enabling an already enabled modem must not drop it out of CONNECTED.
+        already_enabled = enable and old_state >= ModemState.ENABLED
+        if not already_enabled:
+            self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
+            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
+            self.emit_properties_changed({'State': self.props['State'].value})
 
         await self.set_props()
 
@@ -1019,6 +1070,7 @@ class MMModemInterface(ServiceInterface):
 
         bearer_i += 1
         self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
         ofono2mm_print(f"Exported bearer at object path {object_path}", self.verbose)
 
@@ -1039,6 +1091,7 @@ class MMModemInterface(ServiceInterface):
                 self.mm_bearer_interfaces.remove(bearer)
             self.bus.unexport(path)
             self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+            self.update_bearer_state()
 
             if path in self.mm_interface_objects:
                 self.mm_interface_objects.remove(path)
@@ -1203,7 +1256,9 @@ class MMModemInterface(ServiceInterface):
 
         cell_info = {
             "cell-type": Variant("u", self.mm_cell_type),
-            "serving": Variant("b", self.props['State'].value == ModemState.REGISTERED),
+            # A bearer holds State at CONNECTED while searching, so check registration too.
+            "serving": Variant("b", self.props['State'].value >= ModemState.REGISTERED
+                               and self._registration_state() == ModemState.REGISTERED),
         }
 
         return [cell_info]

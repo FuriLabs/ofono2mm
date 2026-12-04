@@ -182,7 +182,7 @@ class MMModemSimpleInterface(ServiceInterface):
         self.update_simple_props()
         return self.props
 
-    async def network_manager_set_apn(self, force=False):
+    async def network_manager_set_apn(self):
         ofono2mm_print("Generating Network Manager connection", self.verbose)
 
         if 'org.ofono.SimManager' in self.ofono_interface_props and 'Present' in self.ofono_interface_props['org.ofono.SimManager'].props:
@@ -279,12 +279,11 @@ class MMModemSimpleInterface(ServiceInterface):
                 conn_settings = self.network_manager_get_connection_settings(conn)
                 ofono2mm_print(f"Connection '{conn_settings['connection']['id']}' created successfully with timestamp {current_timestamp}.", self.verbose)
 
-            if not force:
-                active_connections = self.network_manager_get_active_connections()
-                for active_conn in active_connections:
-                    conn_path = self.network_manager_get_active_connection_connection(active_conn)
-                    if conn_path == conn:
-                        return True
+            active_connections = self.network_manager_get_active_connections()
+            for active_conn in active_connections:
+                conn_path = self.network_manager_get_active_connection_connection(active_conn)
+                if conn_path == conn:
+                    return True
 
             self.network_manager_activate_connection(conn)
             return True
