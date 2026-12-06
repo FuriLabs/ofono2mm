@@ -70,6 +70,7 @@ class MMModemInterface(ServiceInterface):
         self.selected_current_mode = []
         self.sim = Variant('o', f'/org/freedesktop/ModemManager1/SIM/{self.index}')
         self.bearers = {}
+        self.context_removed_proxy = None
 
         self.was_powered = False
         self.enabled = True
@@ -393,6 +394,9 @@ class MMModemInterface(ServiceInterface):
         self.loop.create_task(self.init_cell_broadcast())
 
     def unexport_mm_interface_objects(self):
+        if self.context_removed_proxy is not None:
+            self.context_removed_proxy.off_context_removed(self.ofono_context_removed)
+            self.context_removed_proxy = None
         for bearer in self.bearers.values():
             bearer.close()
         self.mm_sim_interface = None
@@ -616,6 +620,43 @@ class MMModemInterface(ServiceInterface):
         self.update_bearer_state()
 
         self.ofono_interfaces['org.ofono.ConnectionManager'].on_context_added(self.ofono_context_added)
+
+        # This runs again after every SIM unlock, and the ConnectionManager proxy
+        # can be replaced in between, so detach from the proxy it was registered on.
+        if self.context_removed_proxy is not None:
+            self.context_removed_proxy.off_context_removed(self.ofono_context_removed)
+        self.context_removed_proxy = self.ofono_interfaces['org.ofono.ConnectionManager']
+        self.context_removed_proxy.on_context_removed(self.ofono_context_removed)
+
+    def ofono_context_removed(self, path):
+        ofono2mm_print(f"oFono context removed with path {path}", self.verbose)
+
+        # More than one bearer can point at the same context, so collect them
+        # all before removing any.
+        bearer_paths = []
+        for bearer_path, bearer in self.bearers.items():
+            if bearer.ofono_ctx == path:
+                bearer_paths.append(bearer_path)
+
+        for bearer_path in bearer_paths:
+            self._remove_bearer(bearer_path)
+
+    def _remove_bearer(self, path):
+        # DeleteBearer and ContextRemoved can both get here for the same bearer.
+        if path not in self.bearers:
+            return
+
+        bearer = self.bearers.pop(path)
+        bearer.close()
+        if bearer in self.mm_bearer_interfaces:
+            self.mm_bearer_interfaces.remove(bearer)
+        if path in self.props['Bearers'].value:
+            self.props['Bearers'].value.remove(path)
+        if path in self.mm_interface_objects:
+            self.mm_interface_objects.remove(path)
+        self.bus.unexport(path)
+        self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
     def ofono_context_added(self, path, properties):
         ofono2mm_print(f"oFono context added with path {path} and properties {properties}", self.verbose)
@@ -1083,18 +1124,9 @@ class MMModemInterface(ServiceInterface):
         if path in self.props['Bearers'].value and path in self.bearers:
             bearer = self.bearers[path]
             if bearer.ofono_ctx:
+                # ContextRemoved may already have removed the bearer by the time this returns.
                 await self.ofono_proxy['org.ofono.ConnectionManager'].call_remove_context(bearer.ofono_ctx)
-            self.props['Bearers'].value.remove(path)
-            self.bearers.pop(path)
-            bearer.close()
-            if bearer in self.mm_bearer_interfaces:
-                self.mm_bearer_interfaces.remove(bearer)
-            self.bus.unexport(path)
-            self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
-            self.update_bearer_state()
-
-            if path in self.mm_interface_objects:
-                self.mm_interface_objects.remove(path)
+            self._remove_bearer(path)
         else:
             ofono2mm_print(f"Bearer with path {path} does not exist in Bearers property: {self.props['Bearers'].value}", self.verbose)
 
