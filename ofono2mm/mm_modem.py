@@ -70,6 +70,7 @@ class MMModemInterface(ServiceInterface):
         self.selected_current_mode = []
         self.sim = Variant('o', f'/org/freedesktop/ModemManager1/SIM/{self.index}')
         self.bearers = {}
+        self.context_removed_proxy = None
 
         self.was_powered = False
         self.enabled = True
@@ -393,6 +394,11 @@ class MMModemInterface(ServiceInterface):
         self.loop.create_task(self.init_cell_broadcast())
 
     def unexport_mm_interface_objects(self):
+        if self.context_removed_proxy is not None:
+            self.context_removed_proxy.off_context_removed(self.ofono_context_removed)
+            self.context_removed_proxy = None
+        for bearer in self.bearers.values():
+            bearer.close()
         self.mm_sim_interface = None
         self.mm_modem3gpp_interface = None
         self.mm_modem3gpp_ussd_interface = None
@@ -425,6 +431,51 @@ class MMModemInterface(ServiceInterface):
 
     def get_mm_modem_simple_interface(self):
         return self.mm_modem_simple_interface
+
+    def _registration_state(self):
+        # Enable(false) sets this before taking the modem offline. Losing the
+        # bearer then is a disconnect, not a drop to REGISTERED.
+        if not self.enabled:
+            return ModemState.DISABLED
+
+        if 'org.ofono.NetworkRegistration' not in self.ofono_interface_props:
+            return ModemState.ENABLED
+
+        registration = self.ofono_interface_props['org.ofono.NetworkRegistration']
+        if 'Status' not in registration.props:
+            return ModemState.ENABLED
+
+        return OFONO_REGISTRATION_STATUS_TO_MODEM_STATE.get(registration['Status'].value, ModemState.ENABLED)
+
+    def _has_connected_bearer(self):
+        for bearer in self.bearers.values():
+            if bearer.props['Connected'].value:
+                return True
+        return False
+
+    def _state_with_bearers(self, state):
+        # Keep CONNECTED through registration changes while a bearer is up.
+        # NetworkManager treats leaving CONNECTED as a lost connection.
+        if state not in (ModemState.ENABLED, ModemState.SEARCHING,
+                         ModemState.REGISTERED, ModemState.CONNECTED):
+            return state
+
+        if self._has_connected_bearer():
+            return ModemState.CONNECTED
+
+        # The last bearer dropped: fall back to what the network registration says.
+        if state == ModemState.CONNECTED:
+            return self._registration_state()
+
+        return state
+
+    def update_bearer_state(self):
+        old = self.props['State'].value
+        state = self._state_with_bearers(old)
+        if state != old:
+            self.props['State'] = Variant('i', state)
+            self.emit_properties_changed({'State': state})
+            self.StateChanged(old, state, ModemStateChangeReason.UNKNOWN)
 
     async def check_ofono_contexts(self):
         ofono2mm_print("Checking ofono contexts", self.verbose)
@@ -551,9 +602,7 @@ class MMModemInterface(ServiceInterface):
                         self.props['Ports'].value.append(port)
                         self.emit_properties_changed({'Ports': self.props['Ports'].value})
 
-                ofono_ctx_interface = self.ofono_client["ofono_context"][ctx[0]]["org.ofono.ConnectionContext"]
-                ofono_ctx_interface.on_property_changed(mm_bearer_interface.ofono_context_changed)
-                mm_bearer_interface.ofono_ctx = ctx[0]
+                mm_bearer_interface.set_ofono_context(ctx[0])
 
                 object_path = f'/org/freedesktop/ModemManager1/Bearer/{bearer_i}'
                 mm_bearer_interface.own_object_path = object_path
@@ -568,8 +617,46 @@ class MMModemInterface(ServiceInterface):
 
         if self.props['Bearers'].value != old_bearer_list:
             self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
         self.ofono_interfaces['org.ofono.ConnectionManager'].on_context_added(self.ofono_context_added)
+
+        # This runs again after every SIM unlock, and the ConnectionManager proxy
+        # can be replaced in between, so detach from the proxy it was registered on.
+        if self.context_removed_proxy is not None:
+            self.context_removed_proxy.off_context_removed(self.ofono_context_removed)
+        self.context_removed_proxy = self.ofono_interfaces['org.ofono.ConnectionManager']
+        self.context_removed_proxy.on_context_removed(self.ofono_context_removed)
+
+    def ofono_context_removed(self, path):
+        ofono2mm_print(f"oFono context removed with path {path}", self.verbose)
+
+        # More than one bearer can point at the same context, so collect them
+        # all before removing any.
+        bearer_paths = []
+        for bearer_path, bearer in self.bearers.items():
+            if bearer.ofono_ctx == path:
+                bearer_paths.append(bearer_path)
+
+        for bearer_path in bearer_paths:
+            self._remove_bearer(bearer_path)
+
+    def _remove_bearer(self, path):
+        # DeleteBearer and ContextRemoved can both get here for the same bearer.
+        if path not in self.bearers:
+            return
+
+        bearer = self.bearers.pop(path)
+        bearer.close()
+        if bearer in self.mm_bearer_interfaces:
+            self.mm_bearer_interfaces.remove(bearer)
+        if path in self.props['Bearers'].value:
+            self.props['Bearers'].value.remove(path)
+        if path in self.mm_interface_objects:
+            self.mm_interface_objects.remove(path)
+        self.bus.unexport(path)
+        self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
     def ofono_context_added(self, path, properties):
         ofono2mm_print(f"oFono context added with path {path} and properties {properties}", self.verbose)
@@ -661,9 +748,7 @@ class MMModemInterface(ServiceInterface):
                     self.props['Ports'].value.append(port)
                     self.emit_properties_changed({'Ports': self.props['Ports'].value})
 
-            ofono_ctx_interface = self.ofono_client["ofono_context"][path]['org.ofono.ConnectionContext']
-            ofono_ctx_interface.on_property_changed(mm_bearer_interface.ofono_context_changed)
-            mm_bearer_interface.ofono_ctx = path
+            mm_bearer_interface.set_ofono_context(path)
 
             object_path = f'/org/freedesktop/ModemManager1/Bearer/{bearer_i}'
             mm_bearer_interface.own_object_path = object_path
@@ -676,6 +761,7 @@ class MMModemInterface(ServiceInterface):
 
             bearer_i += 1
             self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+            self.update_bearer_state()
 
     async def sim_unlocked(self):
         ofono2mm_print("SIM is now unlocked, exporting all interfaces again", self.verbose)
@@ -885,6 +971,7 @@ class MMModemInterface(ServiceInterface):
         self.props['Manufacturer'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Manufacturer'].value if 'Manufacturer' in self.ofono_interface_props['org.ofono.Modem'].props else 'ofono')
         self.props['Model'] = Variant('s', self.ofono_interface_props['org.ofono.Modem']['Model'].value if 'Model' in self.ofono_interface_props['org.ofono.Modem'].props else 'binder')
 
+        self.props['State'] = Variant('i', self._state_with_bearers(self.props['State'].value))
         if old_state != self.props['State'].value:
             self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
 
@@ -919,9 +1006,12 @@ class MMModemInterface(ServiceInterface):
                 ofono2mm_print(f"Failed to enable with state {enable}: {e}", self.verbose)
 
         old_state = self.props['State'].value
-        self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
-        self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
-        self.emit_properties_changed({'State': self.props['State'].value})
+        # Enabling an already enabled modem must not drop it out of CONNECTED.
+        already_enabled = enable and old_state >= ModemState.ENABLED
+        if not already_enabled:
+            self.props['State'] = Variant('i', ModemState.ENABLED if enable else ModemState.DISABLED)
+            self.StateChanged(old_state, self.props['State'].value, ModemStateChangeReason.UNKNOWN)
+            self.emit_properties_changed({'State': self.props['State'].value})
 
         await self.set_props()
 
@@ -938,6 +1028,7 @@ class MMModemInterface(ServiceInterface):
             return await self.doCreateBearer(properties)
         except Exception as e:
             ofono2mm_print(f"Failed to create bearer with properties {properties}: {e}", self.verbose)
+            raise DBusError('org.freedesktop.ModemManager1.Error.Core.Failed', f'Failed to create bearer: {e}')
 
     async def doCreateBearer(self, properties):
         global bearer_i
@@ -957,65 +1048,70 @@ class MMModemInterface(ServiceInterface):
                     await self.add_ofono_interface('org.ofono.ConnectionManager')
                     await asyncio.sleep(0.5)
                 else:
-                    ofono2mm_print(f"Failed to get contexts: {e}", self.verbose)
-                    return
+                    raise Exception(f"Failed to get contexts: {e}")
 
         ofono2mm_print(f"Creating bearer {bearer_i} with properties: {properties}", self.verbose)
-        mm_bearer_interface = MMBearerInterface(self.ofono_client, self.modem_name, self.ofono_interfaces, self, self.verbose)
-        self.mm_bearer_interfaces.append(mm_bearer_interface)
-        mm_bearer_interface.props.update({
-            "Properties": Variant('a{sv}', properties)
-        })
+        bearer = MMBearerInterface(self.ofono_client, self.modem_name, self.ofono_interfaces, self, self.verbose)
+        bearer.props['Properties'] = Variant('a{sv}', properties)
 
         protocol = read_setting("protocol", "ip").strip()
         ofono2mm_print(f"Creating bearer with protocol {protocol}", self.verbose)
 
         ofono_ctx = None
-
         for ctx in contexts:
             name = ctx[1].get('Type', Variant('s', '')).value
             if name.lower() == "internet":
                 ofono_ctx = ctx[0]
-                ofono_ctx_interface = self.ofono_client["ofono_context"][ofono_ctx]['org.ofono.ConnectionContext']
-
-                # Setting Protocol needs the context down, so writing the value it
-                # already holds would cost a live PDN.
-                ctx_props = await ofono_ctx_interface.call_get_properties()
-                if not (ctx_props.get('Active', Variant('b', False)).value
-                        and ctx_props.get('Protocol', Variant('s', '')).value == protocol):
-                    await ofono_ctx_interface.call_set_property("Active", Variant('b', False))
-                    await ofono_ctx_interface.call_set_property("Protocol", Variant('s', protocol))
-                    await ofono_ctx_interface.call_set_property("Active", Variant('b', True))
                 break
 
-        # MBPI did not provision any settings. use user provided bearer info
-        if ofono_ctx is None:
-            try:
-                ofono_ctx = await self.ofono_proxy['org.ofono.ConnectionManager'].call_add_context("internet")
-                ofono_ctx_interface = self.ofono_client["ofono_context"][ofono_ctx]['org.ofono.ConnectionContext']
+        new_context = ofono_ctx is None
+        if new_context:
+            ofono_ctx = await self.ofono_proxy['org.ofono.ConnectionManager'].call_add_context("internet")
+
+        try:
+            context = bearer.set_ofono_context(ofono_ctx)
+            if new_context:
+                # No provisioned context: apply the user-provided settings.
+                username = properties['username'].value if 'username' in properties else ''
+                password = properties['password'].value if 'password' in properties else ''
                 if 'apn' in properties:
-                    await ofono_ctx_interface.call_set_property("AccessPointName", properties['apn'])
-                await ofono_ctx_interface.call_set_property("Protocol", Variant('s', protocol))
-                await ofono_ctx_interface.call_set_property("Username", Variant('s', properties['username'].value if 'username' in properties else ''))
-                await ofono_ctx_interface.call_set_property("Password", Variant('s', properties['password'].value if 'password' in properties else ''))
-            except Exception as e:
-               ofono2mm_print(f"Failed to create internet context: {e}, ignoring", self.verbose)
+                    await context.call_set_property("AccessPointName", properties['apn'])
+                await context.call_set_property("Protocol", Variant('s', protocol))
+                await context.call_set_property("Username", Variant('s', username))
+                await context.call_set_property("Password", Variant('s', password))
+            else:
+                # Reuse a live context without bouncing it when the protocol matches.
+                props = await context.call_get_properties()
+                if not (props.get('Active', Variant('b', False)).value
+                        and props.get('Protocol', Variant('s', '')).value == protocol):
+                    await context.call_set_property("Active", Variant('b', False))
+                    await context.call_set_property("Protocol", Variant('s', protocol))
+                    await context.call_set_property("Active", Variant('b', True))
 
-        if ofono_ctx is not None:
-            mm_bearer_interface.ofono_ctx = ofono_ctx
-
-        object_path = f'/org/freedesktop/ModemManager1/Bearer/{bearer_i}'
-        mm_bearer_interface.own_object_path = object_path
-        self.bus.export(object_path, mm_bearer_interface)
+            object_path = f'/org/freedesktop/ModemManager1/Bearer/{bearer_i}'
+            bearer.own_object_path = object_path
+            self.bus.export(object_path, bearer)
+        except BaseException:
+            # BaseException so a cancelled call also drops its subscription.
+            bearer.close()
+            if new_context:
+                # Otherwise the half-configured context is reused next time without the APN.
+                try:
+                    await self.ofono_proxy['org.ofono.ConnectionManager'].call_remove_context(ofono_ctx)
+                except Exception as e:
+                    ofono2mm_print(f"Failed to remove context {ofono_ctx}: {e}", self.verbose)
+            raise
 
         self.props['Bearers'].value.append(object_path)
-        self.bearers[object_path] = mm_bearer_interface
+        self.bearers[object_path] = bearer
+        self.mm_bearer_interfaces.append(bearer)
 
         if object_path not in self.mm_interface_objects:
             self.mm_interface_objects.append(object_path)
 
         bearer_i += 1
         self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
+        self.update_bearer_state()
 
         ofono2mm_print(f"Exported bearer at object path {object_path}", self.verbose)
 
@@ -1028,14 +1124,9 @@ class MMModemInterface(ServiceInterface):
         if path in self.props['Bearers'].value and path in self.bearers:
             bearer = self.bearers[path]
             if bearer.ofono_ctx:
+                # ContextRemoved may already have removed the bearer by the time this returns.
                 await self.ofono_proxy['org.ofono.ConnectionManager'].call_remove_context(bearer.ofono_ctx)
-            self.props['Bearers'].value.remove(path)
-            self.bearers.pop(path)
-            self.bus.unexport(path)
-            self.emit_properties_changed({'Bearers': self.props['Bearers'].value})
-
-            if path in self.mm_interface_objects:
-                self.mm_interface_objects.remove(path)
+            self._remove_bearer(path)
         else:
             ofono2mm_print(f"Bearer with path {path} does not exist in Bearers property: {self.props['Bearers'].value}", self.verbose)
 
@@ -1197,7 +1288,9 @@ class MMModemInterface(ServiceInterface):
 
         cell_info = {
             "cell-type": Variant("u", self.mm_cell_type),
-            "serving": Variant("b", self.props['State'].value == ModemState.REGISTERED),
+            # A bearer holds State at CONNECTED while searching, so check registration too.
+            "serving": Variant("b", self.props['State'].value >= ModemState.REGISTERED
+                               and self._registration_state() == ModemState.REGISTERED),
         }
 
         return [cell_info]

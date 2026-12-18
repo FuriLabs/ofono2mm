@@ -7,7 +7,7 @@ from dbus_fast.service import ServiceInterface, method
 from dbus_fast import Variant
 
 from ofono2mm.logging import ofono2mm_print
-from ofono2mm.mappings import OFONO_REGISTRATION_STATUS_TO_3GPP, OFONO_REGISTRATION_STATUS_TO_MODEM_STATE, OFONO_TECHNOLOGY_TO_ACCESS_TECHNOLOGY
+from ofono2mm.mappings import OFONO_REGISTRATION_STATUS_TO_3GPP, OFONO_TECHNOLOGY_TO_ACCESS_TECHNOLOGY
 from ofono2mm.types import ModemAccessTechnology, Modem3gppRegistrationState, ModemState, ModemCdmaRegistrationState
 
 from dbus import SystemBus, Interface
@@ -38,6 +38,16 @@ class MMModemSimpleInterface(ServiceInterface):
 
     def update_simple_props(self):
         ofono2mm_print("Updating simple properties", self.verbose)
+
+        modem_state = self.mm_modem.props['State'].value
+        wire_state = modem_state
+        if wire_state < 0:
+            # This field is unsigned ("u") but FAILED is -1. ModemManager's libmm
+            # writes the signed MMModemState with g_variant_new_uint32(), so FAILED
+            # goes out as 0xFFFFFFFF, and libmm/mmcli read it back into the enum as
+            # FAILED. Send the same 32 bits to match.
+            wire_state += 2**32
+        self.props['state'] = Variant('u', wire_state)
 
         if 'org.ofono.SimManager' in self.ofono_interface_props and 'Present' in self.ofono_interface_props['org.ofono.SimManager'].props:
             sim_props = self.ofono_interface_props['org.ofono.SimManager']
@@ -73,10 +83,6 @@ class MMModemSimpleInterface(ServiceInterface):
 
             if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 status = self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value
-                self.props['state'] = Variant('u', OFONO_REGISTRATION_STATUS_TO_MODEM_STATE.get(status, ModemState.ENABLED))
-
-            if 'Status' in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
-                status = self.ofono_interface_props['org.ofono.NetworkRegistration']['Status'].value
                 if status in OFONO_REGISTRATION_STATUS_TO_3GPP:
                     self.props['m3gpp-registration-state'] = Variant('u', OFONO_REGISTRATION_STATUS_TO_3GPP[status])
             else:
@@ -85,9 +91,8 @@ class MMModemSimpleInterface(ServiceInterface):
             self.props['m3gpp-operator-name'] = Variant('s', '')
             self.props['m3gpp-operator-code'] = Variant('s', '')
             self.props['signal-quality'] = Variant('(ub)', [0, True])
-            self.props['state'] = Variant('u', ModemState.ENABLED)
 
-        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and self.props['state'].value >= ModemState.ENABLED:
+        if 'org.ofono.NetworkRegistration' in self.ofono_interface_props and modem_state >= ModemState.ENABLED:
             if "Technology" in self.ofono_interface_props['org.ofono.NetworkRegistration'].props:
                 technology = self.ofono_interface_props['org.ofono.NetworkRegistration']["Technology"].value
                 current_tech = OFONO_TECHNOLOGY_TO_ACCESS_TECHNOLOGY.get(technology, ModemAccessTechnology.UNKNOWN)
@@ -182,7 +187,7 @@ class MMModemSimpleInterface(ServiceInterface):
         self.update_simple_props()
         return self.props
 
-    async def network_manager_set_apn(self, force=False):
+    async def network_manager_set_apn(self):
         ofono2mm_print("Generating Network Manager connection", self.verbose)
 
         if 'org.ofono.SimManager' in self.ofono_interface_props and 'Present' in self.ofono_interface_props['org.ofono.SimManager'].props:
@@ -279,12 +284,11 @@ class MMModemSimpleInterface(ServiceInterface):
                 conn_settings = self.network_manager_get_connection_settings(conn)
                 ofono2mm_print(f"Connection '{conn_settings['connection']['id']}' created successfully with timestamp {current_timestamp}.", self.verbose)
 
-            if not force:
-                active_connections = self.network_manager_get_active_connections()
-                for active_conn in active_connections:
-                    conn_path = self.network_manager_get_active_connection_connection(active_conn)
-                    if conn_path == conn:
-                        return True
+            active_connections = self.network_manager_get_active_connections()
+            for active_conn in active_connections:
+                conn_path = self.network_manager_get_active_connection_connection(active_conn)
+                if conn_path == conn:
+                    return True
 
             self.network_manager_activate_connection(conn)
             return True
